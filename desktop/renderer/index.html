@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KinoWatch</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="vendor/hls.min.js"></script>
+</head>
+<body data-theme="dark">
+  <!-- Custom Frameless Liquid Glass Titlebar -->
+  <header id="titlebar" class="titlebar">
+    <div class="tb-left">
+      <button id="btn-sidebar-toggle" class="icon-btn" title="Меню" aria-label="Меню">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
+      </button>
+      <div class="brand" id="btn-brand-home" title="На главную">
+        <img src="../assets/icon.png" alt="KinoWatch" class="brand-icon" />
+        <span class="brand-name">KINO.WATCH</span>
+      </div>
+      <button id="btn-back" class="icon-btn hidden" title="Назад (Alt+←)" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      </button>
+      <button id="btn-forward" class="icon-btn hidden" title="Вперёд (Alt+→)" aria-label="Вперёд">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M4 11h12.17l-5.59-5.59L12 4l8 8-8 8-1.41-1.41L16.17 13H4v-2z"/></svg>
+      </button>
+    </div>
+
+    <div class="tb-center">
+      <div class="top-search" id="top-search-box">
+        <svg viewBox="0 0 24 24" width="16" height="16" class="search-ico"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        <input id="global-search-input" type="text" placeholder="Поиск фильмов, сериалов, актёров… (Ctrl+K)" autocomplete="off" />
+        <button id="global-search-clear" class="search-clear hidden" title="Очистить">×</button>
+      </div>
+    </div>
+
+    <div class="tb-right">
+      <button id="btn-theme-cycle" class="pill-btn glass-pill" title="Переключить тему">
+        <span id="theme-cycle-icon">◐</span>
+        <span id="theme-cycle-label">Авто</span>
+      </button>
+      <div class="win-controls">
+        <button id="win-min" class="win-btn" title="Свернуть">
+          <svg viewBox="0 0 12 12" width="11" height="11"><rect x="1" y="5.5" width="10" height="1" fill="currentColor"/></svg>
+        </button>
+        <button id="win-max" class="win-btn" title="Развернуть">
+          <svg viewBox="0 0 12 12" width="11" height="11"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+        </button>
+        <button id="win-close" class="win-btn win-close" title="Закрыть">
+          <svg viewBox="0 0 12 12" width="11" height="11"><path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell">
+    <!-- Liquid Glass Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <nav id="sidebar-nav" class="sidebar-nav">
+        <div class="nav-group" data-group="personal">
+          <button class="nav-item active" data-route="home"><span class="nav-ico">⌂</span><span class="nav-lbl">Главная</span></button>
+          <button class="nav-item" data-route="watching"><span class="nav-ico">◉</span><span class="nav-lbl">Я смотрю</span><span id="watching-badge" class="nav-badge hidden">0</span></button>
+          <button class="nav-item" data-route="bookmarks"><span class="nav-ico">⚑</span><span class="nav-lbl">Закладки</span></button>
+          <button class="nav-item" data-route="history"><span class="nav-ico">◷</span><span class="nav-lbl">История</span></button>
+          <button class="nav-item" data-route="downloads"><span class="nav-ico">⬇</span><span class="nav-lbl">Загрузки</span><span id="downloads-badge" class="nav-badge hidden">0</span></button>
+        </div>
+        <div class="nav-sep"></div>
+        <div class="nav-group" data-group="catalog">
+          <button class="nav-item" data-route="movies"><span class="nav-ico">▤</span><span class="nav-lbl">Фильмы</span></button>
+          <button class="nav-item" data-route="serials"><span class="nav-ico">▥</span><span class="nav-lbl">Сериалы</span></button>
+          <button class="nav-item" data-route="cartoons"><span class="nav-ico">☺</span><span class="nav-lbl">Мультфильмы</span></button>
+          <button class="nav-item" data-route="anime"><span class="nav-ico">✦</span><span class="nav-lbl">Аниме</span></button>
+          <button class="nav-item" data-route="4k"><span class="nav-ico">4K</span><span class="nav-lbl">Фильмы 4K</span></button>
+          <button class="nav-item" data-route="doc"><span class="nav-ico">◈</span><span class="nav-lbl">Док. фильмы</span></button>
+          <button class="nav-item" data-route="docserials"><span class="nav-ico">◈</span><span class="nav-lbl">Док. сериалы</span></button>
+          <button class="nav-item" data-route="tvshows"><span class="nav-ico">▣</span><span class="nav-lbl">ТВ-шоу</span></button>
+          <button class="nav-item" data-route="concerts"><span class="nav-ico">♪</span><span class="nav-lbl">Концерты</span></button>
+        </div>
+        <div class="nav-sep"></div>
+        <div class="nav-group" data-group="extra">
+          <button class="nav-item" data-route="collections"><span class="nav-ico">⊞</span><span class="nav-lbl">Подборки</span></button>
+          <button class="nav-item" data-route="settings"><span class="nav-ico">⚙</span><span class="nav-lbl">Настройки</span></button>
+        </div>
+      </nav>
+
+      <div id="profile-card" class="profile-card" title="Настройки профиля и зеркала">
+        <div id="profile-avatar" class="profile-avatar">K</div>
+        <div class="profile-meta">
+          <div id="profile-name" class="profile-name">Загрузка…</div>
+          <div id="profile-sub" class="profile-sub">KinoPub</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Scrollable Viewport -->
+    <main id="viewport" class="viewport"></main>
+  </div>
+
+  <!-- Auth Device Activation Overlay -->
+  <div id="auth-overlay" class="overlay hidden">
+    <div class="auth-card liquid-card">
+      <div class="auth-brand">
+        <img src="../assets/icon.png" alt="KinoWatch" class="auth-logo" />
+        <div>
+          <h1 id="auth-title">KinoWatch для Windows</h1>
+          <p class="muted">Привяжите устройство к вашему аккаунту KinoPub</p>
+        </div>
+      </div>
+
+      <div class="auth-code-box">
+        <div class="auth-step">1. Откройте <button id="auth-open-link" class="link-btn">kino.pub/device</button> и войдите в аккаунт</div>
+        <div class="auth-step">2. Введите код активации устройства:</div>
+        <div id="auth-code" class="auth-code">------</div>
+        <div id="auth-status" class="auth-status">Ожидание подтверждения…</div>
+      </div>
+
+      <div class="auth-actions">
+        <button id="auth-open-btn" class="primary-pill">Открыть kino.pub/device</button>
+        <button id="auth-refresh-btn" class="glass-pill">Новый код</button>
+        <button id="auth-mirror-btn" class="glass-pill">Зеркало API</button>
+      </div>
+      <div id="auth-mirror-panel" class="auth-mirror-panel hidden"></div>
+    </div>
+  </div>
+
+  <!-- Bookmark / Modal Dialog Host -->
+  <div id="modal-backdrop" class="modal-backdrop hidden"></div>
+
+  <!-- Always-Dark Cinema Player Overlay -->
+  <div id="player-overlay" class="player-overlay hidden" tabindex="-1">
+    <video id="video-el" class="video-el" playsinline></video>
+    <div id="player-sub-overlay" class="player-sub-overlay"></div>
+
+    <div id="player-spinner" class="player-spinner hidden">
+      <div class="spinner-ring"></div>
+    </div>
+
+    <div id="player-toast" class="player-toast hidden"></div>
+
+    <div id="player-next-overlay" class="pl-next-overlay hidden">
+      <div class="pl-next-kicker">Следующая серия</div>
+      <div id="pl-next-title" class="pl-next-title"></div>
+      <div id="pl-next-sub" class="pl-next-sub"></div>
+      <div class="pl-next-actions">
+        <button id="pl-next-now" class="d-btn-primary">▶ Смотреть сейчас</button>
+        <button id="pl-next-cancel" class="d-btn-glass">Отмена</button>
+      </div>
+    </div>
+
+    <div id="player-error-overlay" class="pl-error-overlay hidden">
+      <div class="pl-err-title">Не удалось загрузить поток</div>
+      <div id="pl-err-msg" class="pl-err-msg"></div>
+      <div class="pl-next-actions">
+        <button id="pl-err-retry" class="d-btn-primary">Повторить</button>
+        <button id="pl-err-quality" class="d-btn-glass">Другое качество</button>
+        <button id="pl-err-close" class="d-btn-glass">Закрыть</button>
+      </div>
+    </div>
+
+    <!-- Top Player Glass Bar -->
+    <div id="player-top" class="player-top">
+      <button id="pl-back" class="pl-circle-btn" title="Закрыть плеер">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      </button>
+      <div class="pl-titles">
+        <div id="pl-kicker" class="pl-kicker"></div>
+        <div id="pl-title" class="pl-title"></div>
+      </div>
+      <div class="pl-clock-box">
+        <div id="pl-clock" class="pl-clock">--:--</div>
+        <div id="pl-ends" class="pl-ends"></div>
+      </div>
+      <div class="pl-win-controls">
+        <button id="pl-win-min" class="pl-win-btn" title="Свернуть">
+          <svg viewBox="0 0 12 12" width="11" height="11"><rect x="1" y="5.5" width="10" height="1" fill="currentColor"/></svg>
+        </button>
+        <button id="pl-win-max" class="pl-win-btn" title="Развернуть">
+          <svg viewBox="0 0 12 12" width="11" height="11"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+        </button>
+        <button id="pl-win-close" class="pl-win-btn pl-win-close" title="Закрыть приложение">
+          <svg viewBox="0 0 12 12" width="11" height="11"><path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Player Controls -->
+    <div id="player-bottom" class="player-bottom">
+      <div id="pl-progress-wrap" class="pl-progress-wrap">
+        <div class="pl-progress-track">
+          <div id="pl-progress-buf" class="pl-progress-buf"></div>
+          <div id="pl-progress-fill" class="pl-progress-fill"></div>
+          <div id="pl-progress-knob" class="pl-progress-knob"></div>
+        </div>
+        <div id="pl-hover-time" class="pl-hover-time hidden">00:00</div>
+      </div>
+
+      <div class="pl-time-row">
+        <span id="pl-elapsed">00:00</span>
+        <span id="pl-remaining">-00:00</span>
+      </div>
+
+      <div class="pl-controls-row">
+        <div class="pl-group">
+          <button id="pl-episodes-btn" class="pl-chip hidden" title="Серии">Серии</button>
+          <button id="pl-quality-btn" class="pl-chip" title="Качество видео">4K</button>
+          <button id="pl-speed-btn" class="pl-chip" title="Скорость">1x</button>
+          <button id="pl-aspect-btn" class="pl-chip" title="Масштаб экрана">Fit</button>
+        </div>
+
+        <div class="pl-group pl-transport">
+          <button id="pl-prev" class="pl-icon-btn" title="Предыдущая серия">⏮</button>
+          <button id="pl-rew" class="pl-icon-btn" title="-5 сек (←)">↺ 5</button>
+          <button id="pl-play" class="pl-play-btn" title="Пауза / Воспроизведение (Space)">▶</button>
+          <button id="pl-fwd" class="pl-icon-btn" title="+5 сек (→)">5 ↻</button>
+          <button id="pl-next" class="pl-icon-btn" title="Следующая серия">⏭</button>
+        </div>
+
+        <div class="pl-group">
+          <div class="pl-vol-wrap">
+            <button id="pl-mute" class="pl-icon-btn" title="Звук (M)">🔊</button>
+            <input id="pl-vol" type="range" min="0" max="1" step="0.02" value="1" class="pl-vol-slider" />
+          </div>
+          <button id="pl-audio-btn" class="pl-chip" title="Озвучка / Язык (A)">RU</button>
+          <button id="pl-sub-btn" class="pl-chip pl-chip-cc" title="Субтитры (C)">CC</button>
+          <button id="pl-pip" class="pl-icon-btn" title="Картинка в картинке (P)">⧉</button>
+          <button id="pl-fs" class="pl-icon-btn" title="Полный экран (F)">⛶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Player Popover (Episodes / Quality / Audio / Subtitles / Speed) -->
+    <div id="pl-popover" class="pl-popover hidden"></div>
+  </div>
+
+  <div id="context-menu" class="ctx-menu hidden"></div>
+  <div id="toast-container" class="toast-container"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AC9033C2026F31DBFBBB1074 /* KinoWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12BCCB8F8A5CE9EE8053B95F /* KinoWatchApp.swift */; };
+		DC67ECA2EFB7A6E97A00105A /* KinoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B26BB77283C97886A6D5B4 /* KinoModels.swift */; };
+		DFF12861367E62902E463CA2 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 341819ECF1E1EAAD02DF6053 /* AppSettings.swift */; };
+		A869A512A78AE6AA4A806510 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A80B6100420D57B4013B212 /* DownloadManager.swift */; };
+		10F6D712B2BAACF5BE019B57 /* ImageCacheService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C804D75143E365F620ADD2D /* ImageCacheService.swift */; };
+		7A50F96976E8CD08A2488DB8 /* KinoAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF5C07CD2CE9CDE71697834 /* KinoAPI.swift */; };
+		D0BACAA61DF1207FD9364756 /* SubtitleParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02D0504A3D9DC8DC12768346 /* SubtitleParser.swift */; };
+		07F6B2C64C6EEB53A7D2385C /* ThemeKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CB69A54BBAABDAD7D70EBF7 /* ThemeKit.swift */; };
+		B421C005973F8DB3B16DC694 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 221B35B99367362A848BE869 /* AuthView.swift */; };
+		004832DCD6EA52E1CDC32365 /* CatalogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4487B729E2A0B5881ABEC94E /* CatalogView.swift */; };
+		4A65988DF6A7DA5B5409A23E /* ExpandableSearchOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E773191578DAC5C657FEF0 /* ExpandableSearchOverlay.swift */; };
+		DE4D868E4E91529E601EC44F /* GlassComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EDCD35F7D98B3D4C85B7E53 /* GlassComponents.swift */; };
+		FB09F8BEF7F66D1AA3C65BF2 /* TopGlassHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2062D9359A05353CC7B4E45D /* TopGlassHeader.swift */; };
+		2ACE9B6A3ECC94815C1A752B /* DetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 393ADEA8D33D1320368772AB /* DetailView.swift */; };
+		3E1D579F25A2A7DD72985850 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7175A24F6A027D4FE3606677 /* DownloadsView.swift */; };
+		56E8874C5171F454DCA1C57E /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 378D3E785356FF7F3FF04757 /* HomeView.swift */; };
+		3BAFA1CE1F89B88764463C8C /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D1AF8340001BFF9B6F5506 /* LibraryViews.swift */; };
+		E079E2BF518ABB86DAE92F5E /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D3254502251B3356AFF0E2 /* PlayerView.swift */; };
+		CF9D7A5D932DEFC90F31A1AE /* ProfileMenuSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14F959EDEE30B1414F2437D3 /* ProfileMenuSheet.swift */; };
+		87CF062E9739AD1EFF14FF66 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B76F244C6BB37551046D51EA /* RootTabView.swift */; };
+		6F42CF4A7E6DD75C3B92BAF5 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00F7A9C73464CB6556431AF6 /* SettingsView.swift */; };
+		A2EF820C98CB3DD6AB402A98 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 39E20B73A65FD4C10B692C8D /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		BA1D57A7831BFAEA438BFA08 /* KinoWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KinoWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		12BCCB8F8A5CE9EE8053B95F /* KinoWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KinoWatchApp.swift"; path = "Sources/App/KinoWatchApp.swift"; sourceTree = SOURCE_ROOT; };
+		90B26BB77283C97886A6D5B4 /* KinoModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KinoModels.swift"; path = "Sources/Models/KinoModels.swift"; sourceTree = SOURCE_ROOT; };
+		341819ECF1E1EAAD02DF6053 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppSettings.swift"; path = "Sources/Services/AppSettings.swift"; sourceTree = SOURCE_ROOT; };
+		1A80B6100420D57B4013B212 /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DownloadManager.swift"; path = "Sources/Services/DownloadManager.swift"; sourceTree = SOURCE_ROOT; };
+		5C804D75143E365F620ADD2D /* ImageCacheService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ImageCacheService.swift"; path = "Sources/Services/ImageCacheService.swift"; sourceTree = SOURCE_ROOT; };
+		3DF5C07CD2CE9CDE71697834 /* KinoAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KinoAPI.swift"; path = "Sources/Services/KinoAPI.swift"; sourceTree = SOURCE_ROOT; };
+		02D0504A3D9DC8DC12768346 /* SubtitleParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SubtitleParser.swift"; path = "Sources/Services/SubtitleParser.swift"; sourceTree = SOURCE_ROOT; };
+		6CB69A54BBAABDAD7D70EBF7 /* ThemeKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ThemeKit.swift"; path = "Sources/Services/ThemeKit.swift"; sourceTree = SOURCE_ROOT; };
+		221B35B99367362A848BE869 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AuthView.swift"; path = "Sources/Views/AuthView.swift"; sourceTree = SOURCE_ROOT; };
+		4487B729E2A0B5881ABEC94E /* CatalogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CatalogView.swift"; path = "Sources/Views/CatalogView.swift"; sourceTree = SOURCE_ROOT; };
+		73E773191578DAC5C657FEF0 /* ExpandableSearchOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ExpandableSearchOverlay.swift"; path = "Sources/Views/Components/ExpandableSearchOverlay.swift"; sourceTree = SOURCE_ROOT; };
+		6EDCD35F7D98B3D4C85B7E53 /* GlassComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GlassComponents.swift"; path = "Sources/Views/Components/GlassComponents.swift"; sourceTree = SOURCE_ROOT; };
+		2062D9359A05353CC7B4E45D /* TopGlassHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TopGlassHeader.swift"; path = "Sources/Views/Components/TopGlassHeader.swift"; sourceTree = SOURCE_ROOT; };
+		393ADEA8D33D1320368772AB /* DetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DetailView.swift"; path = "Sources/Views/DetailView.swift"; sourceTree = SOURCE_ROOT; };
+		7175A24F6A027D4FE3606677 /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DownloadsView.swift"; path = "Sources/Views/DownloadsView.swift"; sourceTree = SOURCE_ROOT; };
+		378D3E785356FF7F3FF04757 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "HomeView.swift"; path = "Sources/Views/HomeView.swift"; sourceTree = SOURCE_ROOT; };
+		D4D1AF8340001BFF9B6F5506 /* LibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LibraryViews.swift"; path = "Sources/Views/LibraryViews.swift"; sourceTree = SOURCE_ROOT; };
+		80D3254502251B3356AFF0E2 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PlayerView.swift"; path = "Sources/Views/Player/PlayerView.swift"; sourceTree = SOURCE_ROOT; };
+		14F959EDEE30B1414F2437D3 /* ProfileMenuSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ProfileMenuSheet.swift"; path = "Sources/Views/ProfileMenuSheet.swift"; sourceTree = SOURCE_ROOT; };
+		B76F244C6BB37551046D51EA /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootTabView.swift"; path = "Sources/Views/RootTabView.swift"; sourceTree = SOURCE_ROOT; };
+		00F7A9C73464CB6556431AF6 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "Sources/Views/SettingsView.swift"; sourceTree = SOURCE_ROOT; };
+		39E20B73A65FD4C10B692C8D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = "Assets.xcassets"; path = "Resources/Assets.xcassets"; sourceTree = SOURCE_ROOT; };
+		CBC635B513CF4F11AADCA397 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info.plist"; path = "Resources/Info.plist"; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6C591A305011AD03019AEA80 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		CC87D2979D331CF02A559FAA = {
+			isa = PBXGroup;
+			children = (
+				9C7EBCFBFCC85C64C6180F74 /* Sources */,
+				B0E822DDBBC0CFC234599D3D /* Resources */,
+				FA976A34D7D2F81992002BF8 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9C7EBCFBFCC85C64C6180F74 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				12BCCB8F8A5CE9EE8053B95F /* KinoWatchApp.swift */,
+				90B26BB77283C97886A6D5B4 /* KinoModels.swift */,
+				341819ECF1E1EAAD02DF6053 /* AppSettings.swift */,
+				1A80B6100420D57B4013B212 /* DownloadManager.swift */,
+				5C804D75143E365F620ADD2D /* ImageCacheService.swift */,
+				3DF5C07CD2CE9CDE71697834 /* KinoAPI.swift */,
+				02D0504A3D9DC8DC12768346 /* SubtitleParser.swift */,
+				6CB69A54BBAABDAD7D70EBF7 /* ThemeKit.swift */,
+				221B35B99367362A848BE869 /* AuthView.swift */,
+				4487B729E2A0B5881ABEC94E /* CatalogView.swift */,
+				73E773191578DAC5C657FEF0 /* ExpandableSearchOverlay.swift */,
+				6EDCD35F7D98B3D4C85B7E53 /* GlassComponents.swift */,
+				2062D9359A05353CC7B4E45D /* TopGlassHeader.swift */,
+				393ADEA8D33D1320368772AB /* DetailView.swift */,
+				7175A24F6A027D4FE3606677 /* DownloadsView.swift */,
+				378D3E785356FF7F3FF04757 /* HomeView.swift */,
+				D4D1AF8340001BFF9B6F5506 /* LibraryViews.swift */,
+				80D3254502251B3356AFF0E2 /* PlayerView.swift */,
+				14F959EDEE30B1414F2437D3 /* ProfileMenuSheet.swift */,
+				B76F244C6BB37551046D51EA /* RootTabView.swift */,
+				00F7A9C73464CB6556431AF6 /* SettingsView.swift */,
+			);
+			name = Sources;
+			sourceTree = "<group>";
+		};
+		B0E822DDBBC0CFC234599D3D /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				39E20B73A65FD4C10B692C8D /* Assets.xcassets */,
+				CBC635B513CF4F11AADCA397 /* Info.plist */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		FA976A34D7D2F81992002BF8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BA1D57A7831BFAEA438BFA08 /* KinoWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B910293C9C40027737106F7F /* KinoWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F15BF40EB7C611D5A4F1D7C /* Build configuration list for PBXNativeTarget "KinoWatch" */;
+			buildPhases = (
+				DA105B13DD9074359CD3A7B4 /* Sources */,
+				6C591A305011AD03019AEA80 /* Frameworks */,
+				8ED85314A9E57D7AF99FB4DC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KinoWatch;
+			productName = KinoWatch;
+			productReference = BA1D57A7831BFAEA438BFA08 /* KinoWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6D7132575802F1CE0C07967E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+			};
+			buildConfigurationList = BF145C9D46F592BAE8972D7F /* Build configuration list for PBXProject "KinoWatch" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ru,
+				en,
+				Base,
+			);
+			mainGroup = CC87D2979D331CF02A559FAA;
+			productRefGroup = FA976A34D7D2F81992002BF8 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B910293C9C40027737106F7F /* KinoWatch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		8ED85314A9E57D7AF99FB4DC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A2EF820C98CB3DD6AB402A98 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		DA105B13DD9074359CD3A7B4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AC9033C2026F31DBFBBB1074 /* KinoWatchApp.swift in Sources */,
+				DC67ECA2EFB7A6E97A00105A /* KinoModels.swift in Sources */,
+				DFF12861367E62902E463CA2 /* AppSettings.swift in Sources */,
+				A869A512A78AE6AA4A806510 /* DownloadManager.swift in Sources */,
+				10F6D712B2BAACF5BE019B57 /* ImageCacheService.swift in Sources */,
+				7A50F96976E8CD08A2488DB8 /* KinoAPI.swift in Sources */,
+				D0BACAA61DF1207FD9364756 /* SubtitleParser.swift in Sources */,
+				07F6B2C64C6EEB53A7D2385C /* ThemeKit.swift in Sources */,
+				B421C005973F8DB3B16DC694 /* AuthView.swift in Sources */,
+				004832DCD6EA52E1CDC32365 /* CatalogView.swift in Sources */,
+				4A65988DF6A7DA5B5409A23E /* ExpandableSearchOverlay.swift in Sources */,
+				DE4D868E4E91529E601EC44F /* GlassComponents.swift in Sources */,
+				FB09F8BEF7F66D1AA3C65BF2 /* TopGlassHeader.swift in Sources */,
+				2ACE9B6A3ECC94815C1A752B /* DetailView.swift in Sources */,
+				3E1D579F25A2A7DD72985850 /* DownloadsView.swift in Sources */,
+				56E8874C5171F454DCA1C57E /* HomeView.swift in Sources */,
+				3BAFA1CE1F89B88764463C8C /* LibraryViews.swift in Sources */,
+				E079E2BF518ABB86DAE92F5E /* PlayerView.swift in Sources */,
+				CF9D7A5D932DEFC90F31A1AE /* ProfileMenuSheet.swift in Sources */,
+				87CF062E9739AD1EFF14FF66 /* RootTabView.swift in Sources */,
+				6F42CF4A7E6DD75C3B92BAF5 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		538E9AEF732D634861666D0C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_BITCODE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		2554D9DF7B7C2ADE634A15B7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_BITCODE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		B73BC05EDE67E6F99B09C497 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 130;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = watch.kino.ios;
+				PRODUCT_NAME = KinoWatch;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		AB9C3C6E13652C2471BE893C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 130;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.3.0;
+				PRODUCT_BUNDLE_IDENTIFIER = watch.kino.ios;
+				PRODUCT_NAME = KinoWatch;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		BF145C9D46F592BAE8972D7F /* Build configuration list for PBXProject "KinoWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				538E9AEF732D634861666D0C /* Debug */,
+				2554D9DF7B7C2ADE634A15B7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5F15BF40EB7C611D5A4F1D7C /* Build configuration list for PBXNativeTarget "KinoWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B73BC05EDE67E6F99B09C497 /* Debug */,
+				AB9C3C6E13652C2471BE893C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 6D7132575802F1CE0C07967E /* Project object */;
+}

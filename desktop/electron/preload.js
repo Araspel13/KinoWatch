@@ -1,0 +1,70 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('kino', {
+  platform: process.platform,
+  // Window controls
+  minimize: () => ipcRenderer.invoke('window:minimize'),
+  maximize: () => ipcRenderer.invoke('window:maximize'),
+  close: () => ipcRenderer.invoke('window:close'),
+  fullscreen: (flag) => ipcRenderer.invoke('window:fullscreen', flag),
+  shrinkOrExitFullscreen: () => ipcRenderer.invoke('window:shrinkOrExitFullscreen'),
+  alwaysOnTop: (flag) => ipcRenderer.invoke('window:alwaysOnTop', flag),
+  windowState: () => ipcRenderer.invoke('window:state'),
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+  copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
+
+  // Events
+  onSystemThemeChanged: (cb) => ipcRenderer.on('theme:system-changed', (_, isDark) => cb(isDark)),
+  onWindowStateChanged: (cb) => ipcRenderer.on('window:state-changed', (_, state) => cb(state)),
+  onNavCommand: (cb) => ipcRenderer.on('window:nav-command', (_, dir) => cb(dir)),
+
+  // Settings & Auth
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
+  requestDeviceCode: () => ipcRenderer.invoke('auth:deviceCode'),
+  pollDeviceToken: (code) => ipcRenderer.invoke('auth:pollToken', code),
+  logout: () => ipcRenderer.invoke('auth:logout'),
+  pingMirrors: () => ipcRenderer.invoke('net:pingMirrors'),
+
+  // KinoPub API
+  user: () => ipcRenderer.invoke('api:user'),
+  home: () => ipcRenderer.invoke('api:home'),
+  catalog: (opts) => ipcRenderer.invoke('api:catalog', opts),
+  collections: (page) => ipcRenderer.invoke('api:collections', page),
+  collectionView: (id) => ipcRenderer.invoke('api:collectionView', id),
+  watching: (type) => ipcRenderer.invoke('api:watching', type),
+  bookmarks: () => ipcRenderer.invoke('api:bookmarks'),
+  bookmarkItems: (folderId, page) => ipcRenderer.invoke('api:bookmarkItems', { folderId, page }),
+  addBookmark: (item, folder) => ipcRenderer.invoke('api:addBookmark', { item, folder }),
+  removeBookmark: (item, folder) => ipcRenderer.invoke('api:removeBookmark', { item, folder }),
+  createBookmarkFolder: (title) => ipcRenderer.invoke('api:createBookmarkFolder', title),
+  removeBookmarkFolder: (folder) => ipcRenderer.invoke('api:removeBookmarkFolder', folder),
+  history: (page) => ipcRenderer.invoke('api:history', page),
+  clearItemHistory: (id) => ipcRenderer.invoke('api:clearItemHistory', id),
+  clearMediaHistory: (id) => ipcRenderer.invoke('api:clearMediaHistory', id),
+  search: (q, page) => ipcRenderer.invoke('api:search', { q, page }),
+  removeSearchHistory: (term) => ipcRenderer.invoke('api:removeSearchHistory', term),
+  clearSearchHistory: () => ipcRenderer.invoke('api:clearSearchHistory'),
+  item: (id) => ipcRenderer.invoke('api:item', id),
+  similar: (id) => ipcRenderer.invoke('api:similar', id),
+  trailer: (id) => ipcRenderer.invoke('api:trailer', id),
+  comments: (id) => ipcRenderer.invoke('api:comments', id),
+  genres: () => ipcRenderer.invoke('api:genres'),
+  countries: () => ipcRenderer.invoke('api:countries'),
+  markTime: (args) => ipcRenderer.invoke('api:markTime', args),
+  toggleWatched: (args) => ipcRenderer.invoke('api:toggleWatched', args),
+  toggleWatchlist: (id) => ipcRenderer.invoke('api:toggleWatchlist', id),
+  subtitleVtt: (url) => ipcRenderer.invoke('api:subtitleVtt', url),
+
+  // Offline Downloads
+  downloadsList: () => ipcRenderer.invoke('downloads:list'),
+  downloadStart: (job) => ipcRenderer.invoke('downloads:start', job),
+  downloadPause: (id) => ipcRenderer.invoke('downloads:pause', id),
+  downloadResume: (id) => ipcRenderer.invoke('downloads:resume', id),
+  downloadRemove: (id, deleteFile = true) => ipcRenderer.invoke('downloads:remove', { id, deleteFile }),
+  downloadOfflineUrl: (id) => ipcRenderer.invoke('downloads:offlineUrl', id),
+  downloadShowInFolder: (filePath) => ipcRenderer.invoke('downloads:showInFolder', filePath),
+  downloadOpenDir: () => ipcRenderer.invoke('downloads:openDir'),
+  downloadPickDir: () => ipcRenderer.invoke('downloads:pickDir'),
+  onDownloadsUpdated: (cb) => ipcRenderer.on('downloads:updated', (_, list) => cb(list)),
+});

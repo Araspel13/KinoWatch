@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+build-cache/
+.DS_Store
+Thumbs.db
+*.ipa
+*.apk
+*.exe
+*.idsig
+*.blockmap
