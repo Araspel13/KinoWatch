@@ -22,6 +22,7 @@ struct CatalogView: View {
     @State private var isLoading = false
     @State private var errorMsg: String?
     @State private var didInit = false
+    @State private var hideHeader = false
 
     private let columns = [GridItem(.adaptive(minimum: 108), spacing: 12)]
 
@@ -36,13 +37,9 @@ struct CatalogView: View {
 
     var body: some View {
         let accent = settings.effectiveAccent(for: colorScheme)
-        VStack(spacing: 0) {
-            if isRootTab {
-                TopGlassHeader(title: category.title)
-            }
-
-            ScrollView {
-                VStack(spacing: 14) {
+        ScrollView {
+            ScrollOffsetAnchor()
+            VStack(spacing: 14) {
                     // Category chips
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -190,14 +187,14 @@ struct CatalogView: View {
                 }
                 .padding(.vertical, 10)
             }
+            .coordinateSpace(name: "kwScroll")
+            .trackScrollForChrome(hideChrome: $hideHeader)
             .refreshable { await reload(reset: true) }
-        }
-        .background(AppTheme.canvas(colorScheme).ignoresSafeArea())
-        .navigationTitle(isRootTab ? "" : category.title)
-        .toolbar(isRootTab ? .hidden : .visible, for: .navigationBar)
-        .navigationDestination(for: KinoItem.self) { item in
-            DetailView(itemId: item.id, previewItem: item)
-        }
+            .background(AppTheme.canvas(colorScheme).ignoresSafeArea())
+            .modifier(OptionalRootToolbar(isRootTab: isRootTab, title: category.title, hideBar: hideHeader))
+            .navigationDestination(for: KinoItem.self) { item in
+                DetailView(itemId: item.id, previewItem: item)
+            }
         .task {
             if !didInit {
                 didInit = true

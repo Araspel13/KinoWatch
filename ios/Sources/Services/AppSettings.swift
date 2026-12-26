@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 enum ThemeMode: String, CaseIterable, Identifiable {
     case system, light, dark
@@ -16,6 +17,14 @@ enum ThemeMode: String, CaseIterable, Identifiable {
     var colorScheme: ColorScheme? {
         switch self {
         case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    var uiInterfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .system: return .unspecified
         case .light: return .light
         case .dark: return .dark
         }
@@ -71,7 +80,12 @@ final class AppSettings: ObservableObject {
     @Published var refreshToken: String { didSet { d.set(refreshToken, forKey: "kw.refreshToken") } }
     @Published var expiresAt: Double { didSet { d.set(expiresAt, forKey: "kw.expiresAt") } }
     @Published var mirror: String { didSet { d.set(mirror, forKey: "kw.mirror") } }
-    @Published var themeMode: ThemeMode { didSet { d.set(themeMode.rawValue, forKey: "kw.themeMode") } }
+    @Published var themeMode: ThemeMode {
+        didSet {
+            d.set(themeMode.rawValue, forKey: "kw.themeMode")
+            applyWindowInterfaceStyle(animated: true)
+        }
+    }
     @Published var fontStyle: FontStyle { didSet { d.set(fontStyle.rawValue, forKey: "kw.fontStyle") } }
     @Published var accentHex: String { didSet { d.set(accentHex, forKey: "kw.accentHex") } }
     @Published var startPage: String { didSet { d.set(startPage, forKey: "kw.startPage") } }
@@ -85,6 +99,26 @@ final class AppSettings: ObservableObject {
 
     var isAuthenticated: Bool { !accessToken.isEmpty }
     var accentColor: Color { Color(hex: accentHex) }
+
+    func applyWindowInterfaceStyle(animated: Bool) {
+        let style = themeMode.uiInterfaceStyle
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+        for window in windows {
+            if animated {
+                UIView.transition(
+                    with: window,
+                    duration: 0.28,
+                    options: [.transitionCrossDissolve, .allowAnimatedContent, .allowUserInteraction]
+                ) {
+                    window.overrideUserInterfaceStyle = style
+                }
+            } else {
+                window.overrideUserInterfaceStyle = style
+            }
+        }
+    }
 
     func effectiveAccent(for scheme: ColorScheme) -> Color {
         guard scheme == .light else { return Color(hex: accentHex) }

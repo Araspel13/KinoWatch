@@ -43,7 +43,7 @@ final class KinoAPI: ObservableObject {
         cfg.timeoutIntervalForResource = 25
         cfg.httpAdditionalHeaders = [
             "Accept": "application/json",
-            "User-Agent": "KinoWatch-iOS/1.3.0"
+            "User-Agent": "KinoWatch-iOS/1.3.2"
         ]
         self.session = URLSession(configuration: cfg)
     }
@@ -259,7 +259,7 @@ final class KinoAPI: ObservableObject {
             form: [
                 "title": UIDevice.current.name,
                 "hardware": UIDevice.current.model,
-                "software": "KinoWatch iOS 1.3.0"
+                "software": "KinoWatch iOS 1.3.2"
             ]
         )
     }

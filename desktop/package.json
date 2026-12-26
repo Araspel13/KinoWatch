@@ -1,6 +1,6 @@
 {
   "name": "kino-watch-win",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "KinoWatch — Liquid Glass kino.watch desktop client",
   "main": "electron/main.js",
   "scripts": {

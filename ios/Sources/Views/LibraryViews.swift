@@ -13,59 +13,56 @@ struct WatchingView: View {
     @State private var serials: [KinoItem] = []
     @State private var movies: [KinoItem] = []
     @State private var isLoading = true
+    @State private var hideHeader = false
 
     private let columns = [GridItem(.adaptive(minimum: 108), spacing: 12)]
 
     var body: some View {
-        VStack(spacing: 0) {
-            if isRootTab {
-                TopGlassHeader(title: "Я смотрю")
-            }
+        ScrollView {
+            ScrollOffsetAnchor()
+            VStack(spacing: 14) {
+                Picker("", selection: $tab) {
+                    Text("Сериалы (\(serials.count))").tag(0)
+                    Text("Фильмы (\(movies.count))").tag(1)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
 
-            ScrollView {
-                VStack(spacing: 14) {
-                    Picker("", selection: $tab) {
-                        Text("Сериалы (\(serials.count))").tag(0)
-                        Text("Фильмы (\(movies.count))").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 16)
-
-                    let active = tab == 0 ? serials : movies
-                    if isLoading && active.isEmpty {
-                        GridSkeletonView()
-                    } else if active.isEmpty {
-                        Text("Список пуст")
-                            .foregroundColor(.secondary)
-                            .padding(40)
-                    } else {
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(active) { item in
-                                NavigationLink(value: item) {
-                                    PosterCardView(item: item, width: nil) {
-                                        Task {
-                                            try? await api.clearItemHistory(id: item.id)
-                                            if item.subscribed == true {
-                                                _ = try? await api.toggleWatchlist(itemId: item.id)
-                                            }
-                                            await load()
-                                            router.showToast("Убрано из «Я смотрю»")
+                let active = tab == 0 ? serials : movies
+                if isLoading && active.isEmpty {
+                    GridSkeletonView()
+                } else if active.isEmpty {
+                    Text("Список пуст")
+                        .foregroundColor(.secondary)
+                        .padding(40)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 16) {
+                        ForEach(active) { item in
+                            NavigationLink(value: item) {
+                                PosterCardView(item: item, width: nil) {
+                                    Task {
+                                        try? await api.clearItemHistory(id: item.id)
+                                        if item.subscribed == true {
+                                            _ = try? await api.toggleWatchlist(itemId: item.id)
                                         }
+                                        await load()
+                                        router.showToast("Убрано из «Я смотрю»")
                                     }
                                 }
-                                .buttonStyle(.plain)
                             }
+                            .buttonStyle(.plain)
                         }
-                        .padding(.horizontal, 16)
                     }
+                    .padding(.horizontal, 16)
                 }
-                .padding(.vertical, 12)
             }
-            .refreshable { await load() }
+            .padding(.vertical, 12)
         }
+        .coordinateSpace(name: "kwScroll")
+        .trackScrollForChrome(hideChrome: $hideHeader)
+        .refreshable { await load() }
         .background(AppTheme.canvas(colorScheme).ignoresSafeArea())
-        .navigationTitle(isRootTab ? "" : "Я смотрю")
-        .toolbar(isRootTab ? .hidden : .visible, for: .navigationBar)
+        .modifier(OptionalRootToolbar(isRootTab: isRootTab, title: "Я смотрю", hideBar: hideHeader))
         .navigationDestination(for: KinoItem.self) { item in
             DetailView(itemId: item.id, previewItem: item)
         }

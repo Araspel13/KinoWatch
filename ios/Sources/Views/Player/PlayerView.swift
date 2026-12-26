@@ -256,13 +256,26 @@ struct PlayerView: View {
         }
         .ignoresSafeArea()
         .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.45)
+            LongPressGesture(minimumDuration: 0.4)
+                .sequenced(before: DragGesture(minimumDistance: 0))
+                .onChanged { value in
+                    switch value {
+                    case .second(true, _):
+                        if !isHolding2x && !isLocked && vm.isPlaying {
+                            Haptics.medium()
+                            savedRateBeforeHold = vm.playbackRate
+                            vm.setTemporaryRate(2.0)
+                            withAnimation(.easeOut(duration: 0.15)) { isHolding2x = true }
+                        }
+                    default:
+                        break
+                    }
+                }
                 .onEnded { _ in
-                    guard !isLocked, vm.isPlaying else { return }
-                    Haptics.medium()
-                    savedRateBeforeHold = vm.playbackRate
-                    vm.setTemporaryRate(2.0)
-                    withAnimation(.easeOut(duration: 0.15)) { isHolding2x = true }
+                    if isHolding2x {
+                        vm.setTemporaryRate(savedRateBeforeHold)
+                        withAnimation(.easeOut(duration: 0.15)) { isHolding2x = false }
+                    }
                 }
         )
         .simultaneousGesture(
@@ -298,10 +311,6 @@ struct PlayerView: View {
                 }
                 .onEnded { _ in
                     dragKind = nil
-                    if isHolding2x {
-                        vm.setTemporaryRate(savedRateBeforeHold)
-                        withAnimation(.easeOut(duration: 0.15)) { isHolding2x = false }
-                    }
                 }
         )
     }
@@ -335,14 +344,16 @@ struct PlayerView: View {
                 Spacer()
 
                 // Live clock & finish time
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text(vm.currentClockText)
-                        .font(.caption.weight(.bold).monospacedDigit())
-                        .foregroundColor(.white)
-                    if !vm.finishTimeText.isEmpty {
-                        Text(vm.finishTimeText)
-                            .font(.system(size: 10, weight: .medium).monospacedDigit())
-                            .foregroundColor(.white.opacity(0.68))
+                TimelineView(.periodic(from: .now, by: 15)) { _ in
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(vm.currentClockText)
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundColor(.white)
+                        if !vm.finishTimeText.isEmpty {
+                            Text(vm.finishTimeText)
+                                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                                .foregroundColor(.white.opacity(0.68))
+                        }
                     }
                 }
 

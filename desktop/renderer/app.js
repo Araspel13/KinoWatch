@@ -16,6 +16,7 @@
       prefAudioLang: 'RU',
       prefAudioName: '',
       prefSubLang: '',
+      prefSubName: '',
       downloadDir: '',
       mirror: '',
       mirrors: [],
@@ -329,9 +330,13 @@
     if (item?.id) state.itemCache.set(Number(item.id), item);
     const poster = item.posters?.medium || item.posters?.big || item.posters?.small || '';
     const is4k = Number(item.quality) >= 2160 || String(item.quality || '').toLowerCase().includes('4k');
-    const kp = item.kinopoisk_rating ? `КП ${Number(item.kinopoisk_rating).toFixed(1)}` : '';
-    const imdb = item.imdb_rating ? `IMDb ${Number(item.imdb_rating).toFixed(1)}` : '';
-    const ratingStr = [kp, imdb].filter(Boolean).join(' · ');
+    const kpBadge = item.kinopoisk_rating
+      ? `<span class="r-kp">КП</span><span>${Number(item.kinopoisk_rating).toFixed(1)}</span>`
+      : '';
+    const imBadge = item.imdb_rating
+      ? `<span class="r-im">IMDb</span><span>${Number(item.imdb_rating).toFixed(1)}</span>`
+      : '';
+    const ratingHtml = [kpBadge, imBadge].filter(Boolean).join('<span class="r-sep">·</span>');
     const subParts = [item.year, item.genres?.slice(0, 2).map((g) => g.title).join(', ')].filter(Boolean);
     return `
       <div class="poster-card" data-item-id="${item.id}" data-item-title="${esc(item.title)}" data-item-type="${esc(item.type || '')}" ${extraAttrs}>
@@ -339,7 +344,7 @@
           ${poster ? `<img class="poster-img" loading="lazy" src="${esc(poster)}" alt="${esc(item.title)}" />` : ''}
           ${is4k ? '<span class="badge-4k">4K</span>' : ''}
           ${boxExtraHtml}
-          ${ratingStr ? `<div class="poster-rating-pill">${esc(ratingStr)}</div>` : ''}
+          ${ratingHtml ? `<div class="poster-rating-pill">${ratingHtml}</div>` : ''}
         </div>
         <div class="poster-title">${esc(item.title)}</div>
         <div class="poster-sub">${esc(subParts.join(' · '))}</div>
@@ -649,7 +654,7 @@
       };
       renderHero();
       state.heroTimer = setInterval(() => {
-        if (state.route !== 'home' || !$('#player-overlay').classList.contains('hidden')) return;
+        if (document.hidden || !document.hasFocus() || state.route !== 'home' || !$('#player-overlay').classList.contains('hidden')) return;
         state.heroIndex = (state.heroIndex + 1) % trending.length;
         renderHero();
       }, 9000);
@@ -680,7 +685,7 @@
       <div class="filter-bar">
         <select id="f-sort" class="glass-select">
           <option value="updated-">По дате обновления</option>
-          <option value="rating-">По рейтингу KinoPub</option>
+          <option value="rating-">По рейтингу kino.watch</option>
           <option value="imdb_rating-">По рейтингу IMDb</option>
           <option value="kinopoisk_rating-">По рейтингу Кинопоиска</option>
           <option value="views-">По просмотрам</option>
@@ -1271,7 +1276,7 @@
               ${c.posters?.medium ? `<img class="poster-img" loading="lazy" src="${esc(c.posters.medium)}" alt="" />` : ''}
             </div>
             <div class="poster-title">${esc(c.title)}</div>
-            <div class="poster-sub">Подборка KinoPub</div>
+            <div class="poster-sub">Подборка kino.watch</div>
           </div>
         `).join('')}
       </div>
@@ -1369,7 +1374,7 @@
     const pills = [
       item.imdb_rating ? `IMDb ${Number(item.imdb_rating).toFixed(1)}` : '',
       item.kinopoisk_rating ? `КП ${Number(item.kinopoisk_rating).toFixed(1)}` : '',
-      item.rating_percentage ? `KinoPub ${item.rating_percentage}%` : '',
+      item.rating_percentage ? `kino.watch ${item.rating_percentage}%` : '',
       item.quality ? `${item.quality}p` : '',
       item.ac3 ? 'AC3' : '',
       item.subtitles ? 'CC' : '',
@@ -1959,7 +1964,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">KinoWatch Desktop</div>
-              <div class="setting-desc">Версия 1.2.3 · Нативный клиент ${window.kino.platform === 'darwin' ? 'macOS' : 'Windows'} (H.264/HEVC/AAC)</div>
+              <div class="setting-desc">Версия 1.2.4 · Нативный клиент ${window.kino.platform === 'darwin' ? 'macOS' : 'Windows'} (H.264/HEVC/AAC)</div>
             </div>
           </div>
         </div>
@@ -2064,12 +2069,12 @@
       state.authPollTimer = null;
     }
     $('#auth-code').textContent = '……';
-    $('#auth-status').textContent = 'Запрос кода у KinoPub…';
+    $('#auth-status').textContent = 'Запрос кода у kino.watch…';
     try {
       const data = await window.kino.requestDeviceCode();
       state.authCodeData = data;
       $('#auth-code').textContent = data.user_code;
-      $('#auth-status').textContent = 'Введите код на kino.pub/device (проверяем каждые 5 сек)…';
+      $('#auth-status').textContent = 'Введите код на kino.watch/device (проверяем каждые 5 сек)…';
 
       const intervalMs = Math.max(4000, Number(data.interval || 5) * 1000);
       state.authPollTimer = setInterval(async () => {
@@ -2118,7 +2123,12 @@
     audioTracks: [],
     activeAudioIdx: 0,
     audioPrefApplied: false,
+    subPrefApplied: false,
     activePopoverAnchor: null,
+    episodesSeasonIdx: 0,
+    lastMouseX: -1,
+    lastMouseY: -1,
+    clickTimer: null,
     autoMarked: false,
     nextTimer: null,
     hideTimer: null,
@@ -2255,13 +2265,6 @@
       ? Number(episode.watching.time)
       : 0;
 
-    // Auto-select external subtitle if configured (HLS manifest subs are handled in SUBTITLE_TRACKS_UPDATED)
-    if (!isTrailer && state.settings.prefSubLang) {
-      const opts = getSubtitleOptions();
-      const match = opts.find((o) => o.lang.toUpperCase() === state.settings.prefSubLang.toUpperCase());
-      if (match) selectSubtitle(match, true);
-    }
-
     loadStreamFile(picked, startTime);
     startPlayerTimers();
     bumpPlayerIdle();
@@ -2298,6 +2301,7 @@
     pl.candIdx = idx;
     pl.recoveredOnce = false;
     pl.audioPrefApplied = false;
+    pl.subPrefApplied = false;
     pl.activeStreamUrl = cand.url;
     $('#player-spinner').classList.remove('hidden');
 
@@ -2327,7 +2331,9 @@
     if (cand.type === 'hls' && window.Hls && window.Hls.isSupported()) {
       const hls = new window.Hls({
         enableWorker: true,
-        maxBufferLength: 45,
+        maxBufferLength: 30,
+        maxMaxBufferLength: 60,
+        backBufferLength: 30,
         fragLoadingTimeOut: 15000,
         manifestLoadingTimeOut: 12000,
         renderTextTracksNatively: true,
@@ -2339,6 +2345,7 @@
       hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
         if (token !== pl.loadToken) return;
         applyPreferredAudioTrack(hls);
+        applyPreferredSubtitle();
         startPlayback();
         syncAudioLabel();
       });
@@ -2353,23 +2360,22 @@
       });
       hls.on(window.Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
         if (token !== pl.loadToken) return;
-        if (!pl.isTrailer && state.settings.prefSubLang && !pl.activeSubKey) {
-          const match = getSubtitleOptions().find(
-            (o) => o.lang.toUpperCase() === state.settings.prefSubLang.toUpperCase()
-          );
-          if (match) {
-            selectSubtitle(match, true);
-            return;
-          }
-        }
+        pl.subPrefApplied = false;
+        applyPreferredSubtitle();
         if (!pl.activeSubKey || pl.activeSubSource !== 'hls') {
           hls.subtitleTrack = -1;
+          hls.subtitleDisplay = false;
         }
         syncHlsSubtitleCues();
       });
       hls.on(window.Hls.Events.SUBTITLE_TRACK_SWITCH, () => {
         if (token === pl.loadToken) syncHlsSubtitleCues();
       });
+      if (window.Hls.Events.SUBTITLE_FRAG_PROCESSED) {
+        hls.on(window.Hls.Events.SUBTITLE_FRAG_PROCESSED, () => {
+          if (token === pl.loadToken) syncHlsSubtitleCues();
+        });
+      }
 
       hls.on(window.Hls.Events.ERROR, (_, data) => {
         if (token !== pl.loadToken || !data || !data.fatal) return;
@@ -2386,6 +2392,7 @@
         video.removeEventListener('error', onErr);
         if (token !== pl.loadToken) return;
         applyPreferredAudioTrack(null);
+        applyPreferredSubtitle();
         startPlayback();
         syncAudioLabel();
       };
@@ -2557,6 +2564,29 @@
     renderActiveHlsCueOverlay();
   }
 
+  function applyPreferredSubtitle() {
+    if (pl.isTrailer || pl.subPrefApplied) return;
+    const prefLang = String(state.settings.prefSubLang || '').trim().toUpperCase();
+    const prefName = String(state.settings.prefSubName || '').trim().toLowerCase();
+    if (!prefLang && !prefName) return;
+
+    const opts = getSubtitleOptions();
+    if (!opts.length) return;
+
+    let match = null;
+    if (prefName) {
+      match = opts.find((o) => String(o.label || '').trim().toLowerCase() === prefName);
+    }
+    if (!match && prefLang) {
+      match = opts.find((o) => o.lang.toUpperCase() === prefLang && !/forced/i.test(o.label || ''))
+        || opts.find((o) => o.lang.toUpperCase() === prefLang);
+    }
+    if (match) {
+      pl.subPrefApplied = true;
+      selectSubtitle(match, true);
+    }
+  }
+
   async function selectSubtitle(optOrNull, silent = false) {
     const chip = $('#pl-sub-btn');
     if (!optOrNull) {
@@ -2571,7 +2601,9 @@
       $('#player-sub-overlay').textContent = '';
       chip.classList.remove('active');
       chip.textContent = 'CC';
-      window.kino.saveSettings({ prefSubLang: '' }).then((s) => { state.settings = { ...state.settings, ...s }; }).catch(() => {});
+      state.settings.prefSubLang = '';
+      state.settings.prefSubName = '';
+      window.kino.saveSettings({ prefSubLang: '', prefSubName: '' }).then((s) => { state.settings = { ...state.settings, ...s }; }).catch(() => {});
       if (!silent) showPlayerToast('Субтитры выключены');
       return;
     }
@@ -2579,9 +2611,12 @@
     pl.activeSubSource = optOrNull.source;
     pl.activeSubKey = optOrNull.key;
     const code = optOrNull.lang || 'CC';
+    const subLabel = optOrNull.label || '';
     chip.classList.add('active');
     chip.textContent = code;
-    window.kino.saveSettings({ prefSubLang: code }).then((s) => { state.settings = { ...state.settings, ...s }; }).catch(() => {});
+    state.settings.prefSubLang = code;
+    state.settings.prefSubName = subLabel;
+    window.kino.saveSettings({ prefSubLang: code, prefSubName: subLabel }).then((s) => { state.settings = { ...state.settings, ...s }; }).catch(() => {});
 
     if (optOrNull.source === 'hls') {
       pl.subCues = [];
@@ -2591,6 +2626,7 @@
         pl.hls.subtitleTrack = optOrNull.hlsIdx;
       }
       syncHlsSubtitleCues();
+      setTimeout(syncHlsSubtitleCues, 150);
       if (!silent) showPlayerToast(`Субтитры: ${optOrNull.label}`);
       return;
     }
@@ -2648,8 +2684,9 @@
     }
     $('#player-overlay').classList.add('hidden');
     $('#pl-popover').classList.add('hidden');
+    $('#pl-skip-intro')?.classList.add('hidden');
     window.kino.fullscreen(false).catch(() => {});
-    if (state.route === 'home' || state.route === 'detail' || state.route === 'history') {
+    if (state.route === 'home' || state.route === 'detail' || state.route === 'history' || state.route === 'watching') {
       renderRoute(state.route, state.routeParams);
     }
   }
@@ -2704,24 +2741,44 @@
     }, 1000);
   }
 
+  function updateClockUI() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    $('#pl-clock').textContent = `${hh}:${mm}`;
+    const rem = (pl.video && isFinite(pl.video.duration)) ? Math.max(0, pl.video.duration - pl.video.currentTime) : 0;
+    if (rem > 0) {
+      const endDt = new Date(now.getTime() + rem * 1000);
+      $('#pl-ends').textContent = `до ${String(endDt.getHours()).padStart(2, '0')}:${String(endDt.getMinutes()).padStart(2, '0')}`;
+    } else {
+      $('#pl-ends').textContent = '';
+    }
+  }
+
+  function syncPlayerProgressUI() {
+    const video = pl.video;
+    if (!video) return;
+    const dur = video.duration || 0;
+    const cur = video.currentTime || 0;
+    const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+    $('#pl-progress-fill').style.width = `${pct}%`;
+    $('#pl-progress-knob').style.left = `${pct}%`;
+    $('#pl-elapsed').textContent = fmtTime(cur);
+    $('#pl-remaining').textContent = dur > 0 ? `-${fmtTime(dur - cur)}` : '-00:00';
+    if (video.buffered.length > 0 && dur > 0) {
+      const bufEnd = video.buffered.end(video.buffered.length - 1);
+      $('#pl-progress-buf').style.width = `${Math.min(100, (bufEnd / dur) * 100)}%`;
+    }
+  }
+
   function startPlayerTimers() {
     clearInterval(pl.syncTimer);
     clearInterval(pl.clockTimer);
-    const updateClock = () => {
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      $('#pl-clock').textContent = `${hh}:${mm}`;
-      const rem = (pl.video && isFinite(pl.video.duration)) ? Math.max(0, pl.video.duration - pl.video.currentTime) : 0;
-      if (rem > 0) {
-        const endDt = new Date(now.getTime() + rem * 1000);
-        $('#pl-ends').textContent = `до ${String(endDt.getHours()).padStart(2, '0')}:${String(endDt.getMinutes()).padStart(2, '0')}`;
-      } else {
-        $('#pl-ends').textContent = '';
-      }
-    };
-    updateClock();
-    pl.clockTimer = setInterval(updateClock, 1000);
+    updateClockUI();
+    pl.clockTimer = setInterval(() => {
+      if (document.hidden || $('#player-overlay').classList.contains('idle')) return;
+      updateClockUI();
+    }, 10000);
     pl.syncTimer = setInterval(sendProgress, 15000);
   }
 
@@ -2762,7 +2819,12 @@
 
   function bumpPlayerIdle() {
     const ov = $('#player-overlay');
+    const wasIdle = ov.classList.contains('idle');
     ov.classList.remove('idle');
+    if (wasIdle) {
+      syncPlayerProgressUI();
+      updateClockUI();
+    }
     updateSubtitleLayout();
     clearTimeout(pl.hideTimer);
     if (pl.video && !pl.video.paused && $('#pl-popover').classList.contains('hidden')) {
@@ -2825,7 +2887,24 @@
     $('#pl-win-min')?.addEventListener('click', () => window.kino.minimize());
     $('#pl-win-max')?.addEventListener('click', () => window.kino.maximize());
     $('#pl-win-close')?.addEventListener('click', () => { sendProgress(); window.kino.close(); });
-    ov.addEventListener('mousemove', bumpPlayerIdle);
+    ov.addEventListener('mousemove', (e) => {
+      if (e.clientX === pl.lastMouseX && e.clientY === pl.lastMouseY) return;
+      pl.lastMouseX = e.clientX;
+      pl.lastMouseY = e.clientY;
+      bumpPlayerIdle();
+    });
+
+    if (video.textTracks && !video.textTracks._kinoListBound) {
+      video.textTracks._kinoListBound = true;
+      video.textTracks.addEventListener('addtrack', syncHlsSubtitleCues);
+      video.textTracks.addEventListener('change', syncHlsSubtitleCues);
+    }
+
+    $('#pl-skip-intro')?.addEventListener('click', () => {
+      video.currentTime = Math.min(video.duration || 0, (video.currentTime || 0) + 85);
+      $('#pl-skip-intro')?.classList.add('hidden');
+      showPlayerToast('Заставка пропущена (+85с)');
+    });
 
     $('#pl-next-now').addEventListener('click', () => {
       cancelAutoNext();
@@ -2858,18 +2937,17 @@
     video.addEventListener('timeupdate', () => {
       const dur = video.duration || 0;
       const cur = video.currentTime || 0;
-      const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
-      $('#pl-progress-fill').style.width = `${pct}%`;
-      $('#pl-progress-knob').style.left = `${pct}%`;
-      $('#pl-elapsed').textContent = fmtTime(cur);
-      $('#pl-remaining').textContent = dur > 0 ? `-${fmtTime(dur - cur)}` : '-00:00';
-      if (video.buffered.length > 0 && dur > 0) {
-        const bufEnd = video.buffered.end(video.buffered.length - 1);
-        $('#pl-progress-buf').style.width = `${Math.min(100, (bufEnd / dur) * 100)}%`;
+      if (!ov.classList.contains('idle')) {
+        syncPlayerProgressUI();
       }
       if (pl.activeSubSource === 'ext' && pl.subCues.length) {
         const cue = pl.subCues.find((c) => cur >= c.start && cur <= c.end);
         $('#player-sub-overlay').textContent = cue ? cue.text : '';
+      }
+      const skipBtn = $('#pl-skip-intro');
+      if (skipBtn) {
+        const showSkip = !pl.isTrailer && Boolean(pl.seasonNum) && cur >= 15 && cur <= 240 && $('#player-next-overlay')?.classList.contains('hidden');
+        skipBtn.classList.toggle('hidden', !showSkip);
       }
       if (!pl.autoMarked && !pl.isTrailer && dur > 30 && cur / dur >= 0.9 && pl.item && pl.episode) {
         pl.autoMarked = true;
@@ -2896,9 +2974,15 @@
         pl.activePopoverAnchor = null;
         return;
       }
-      togglePlay();
+      clearTimeout(pl.clickTimer);
+      pl.clickTimer = setTimeout(() => {
+        togglePlay();
+      }, 200);
     });
-    video.addEventListener('dblclick', () => window.kino.fullscreen());
+    video.addEventListener('dblclick', () => {
+      clearTimeout(pl.clickTimer);
+      window.kino.fullscreen();
+    });
 
     // Mouse wheel volume over video
     ov.addEventListener('wheel', (e) => {
@@ -3075,46 +3159,74 @@
     });
 
     $('#pl-episodes-btn').addEventListener('click', (e) => {
-      const s = pl.item?.seasons?.find((x) => Number(x.number) === Number(pl.seasonNum));
-      if (!s) return;
-      openPlayerPopover(`Сезон ${s.number} — серии (ПКМ по серии для отметки)`, (s.episodes || []).map((ep) => {
-        const cur = Number(ep.number) === Number(pl.episode?.number);
-        const w = isEpWatched(ep);
-        return `
-          <button class="pl-pop-item ${cur ? 'active' : ''}" data-pl-ep="${ep.number}">
-            <span>${ep.number}. ${esc(ep.title || `Серия ${ep.number}`)}</span>
-            <span>${cur ? '▶' : (w ? '✓' : '')}</span>
-          </button>
-        `;
-      }).join(''), (pop) => {
-        $$('[data-pl-ep]', pop).forEach((b) => {
-          const epNum = Number(b.dataset.plEp);
-          const ep = s.episodes.find((x) => Number(x.number) === epNum);
-          if (!ep) return;
-          b.addEventListener('click', () => {
-            sendProgress();
-            openPlayer(pl.item, s.number, ep);
-            pop.classList.add('hidden');
-          });
-          b.addEventListener('contextmenu', (e2) => {
-            e2.preventDefault();
-            e2.stopPropagation();
-            const watched = isEpWatched(ep);
-            showContextMenu(e2.clientX, e2.clientY, [
-              {
-                icon: watched ? '✕' : '✓',
-                label: watched ? 'Снять отметку «Просмотрено»' : 'Отметить просмотренной',
-                action: async () => {
-                  const next = await toggleSingleEpisodeWatched(pl.item, s.number, ep);
-                  showPlayerToast(next ? `Серия ${ep.number} просмотрена` : `Отметка с серии ${ep.number} снята`);
-                  pop.classList.add('hidden');
-                  $('#pl-episodes-btn').click();
+      const seasons = pl.item?.seasons || [];
+      if (!seasons.length) return;
+      const anchor = e.currentTarget;
+      const initialIdx = Math.max(0, seasons.findIndex((x) => Number(x.number) === Number(pl.seasonNum)));
+      pl.episodesSeasonIdx = initialIdx;
+
+      const buildEpisodesPopover = (sIdx, reopen = false) => {
+        const s = seasons[sIdx] || seasons[0];
+        if (!s) return;
+        const seasonTabs = seasons.length > 1
+          ? `<div class="pl-season-pills">${seasons.map((se, i) => `<button class="pl-season-pill ${i === sIdx ? 'active' : ''}" data-pl-sidx="${i}">С${se.number}</button>`).join('')}</div>`
+          : '';
+        const listHtml = (s.episodes || []).map((ep) => {
+          const cur = Number(s.number) === Number(pl.seasonNum) && Number(ep.number) === Number(pl.episode?.number);
+          const w = isEpWatched(ep);
+          return `
+            <button class="pl-pop-item ${cur ? 'active' : ''}" data-pl-ep="${ep.number}">
+              <span>${ep.number}. ${esc(ep.title || `Серия ${ep.number}`)}</span>
+              <span>${cur ? '▶' : (w ? '✓' : '')}</span>
+            </button>
+          `;
+        }).join('');
+
+        const pop = $('#pl-popover');
+        const bindInside = (pEl) => {
+          $$('[data-pl-sidx]', pEl).forEach((sb) => sb.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            pl.episodesSeasonIdx = Number(sb.dataset.plSidx);
+            buildEpisodesPopover(pl.episodesSeasonIdx, true);
+          }));
+          $$('[data-pl-ep]', pEl).forEach((b) => {
+            const epNum = Number(b.dataset.plEp);
+            const ep = s.episodes.find((x) => Number(x.number) === epNum);
+            if (!ep) return;
+            b.addEventListener('click', () => {
+              sendProgress();
+              openPlayer(pl.item, s.number, ep);
+              pEl.classList.add('hidden');
+            });
+            b.addEventListener('contextmenu', (e2) => {
+              e2.preventDefault();
+              e2.stopPropagation();
+              const watched = isEpWatched(ep);
+              showContextMenu(e2.clientX, e2.clientY, [
+                {
+                  icon: watched ? '✕' : '✓',
+                  label: watched ? 'Снять отметку «Просмотрено»' : 'Отметить просмотренной',
+                  action: async () => {
+                    const next = await toggleSingleEpisodeWatched(pl.item, s.number, ep);
+                    showPlayerToast(next ? `Серия ${ep.number} просмотрена` : `Отметка с серии ${ep.number} снята`);
+                    buildEpisodesPopover(sIdx, true);
+                  },
                 },
-              },
-            ], `Серия ${ep.number}`);
+              ], `Серия ${ep.number}`);
+            });
           });
-        });
-      }, e.currentTarget);
+        };
+
+        if (reopen) {
+          pop.innerHTML = `<div class="pl-pop-title">Сезон ${esc(s.number)} — серии</div>${seasonTabs}${listHtml}`;
+          positionPlayerPopover(anchor);
+          bindInside(pop);
+        } else {
+          openPlayerPopover(`Сезон ${s.number} — серии`, seasonTabs + listHtml, bindInside, anchor);
+        }
+      };
+
+      buildEpisodesPopover(initialIdx, false);
     });
 
     // Blur any button/slider clicked inside player so arrows & Space keep controlling playback cleanly
@@ -3224,7 +3336,7 @@
       const res = await window.kino.user();
       const u = res?.user || res;
       state.user = u;
-      $('#profile-name').textContent = u?.username || 'KinoPub';
+      $('#profile-name').textContent = u?.username || 'kino.watch';
       $('#profile-avatar').textContent = (u?.username || 'K')[0].toUpperCase();
       if (u?.subscription?.end_time) {
         $('#profile-sub').textContent = `Подписка до ${new Date(u.subscription.end_time * 1000).toLocaleDateString('ru-RU')}`;
@@ -3256,6 +3368,9 @@
     });
     window.kino.onWindowStateChanged((st) => {
       document.body.classList.toggle('is-fullscreen', Boolean(st?.fullscreen));
+      if (!$('#player-overlay').classList.contains('hidden')) {
+        bumpPlayerIdle();
+      }
       setTimeout(() => {
         updateSubtitleLayout();
         if (pl.activePopoverAnchor) positionPlayerPopover(pl.activePopoverAnchor);
@@ -3297,20 +3412,28 @@
       searchInput.placeholder = 'Поиск фильмов, сериалов, актёров… (⌘K)';
     }
     const searchClear = $('#global-search-clear');
+    let searchDebounce = null;
     searchInput.addEventListener('input', () => {
-      searchClear.classList.toggle('hidden', !searchInput.value);
+      const val = searchInput.value;
+      searchClear.classList.toggle('hidden', !val);
+      clearTimeout(searchDebounce);
+      const trimmed = val.trim();
+      if (trimmed.length >= 2) {
+        searchDebounce = setTimeout(() => {
+          navigate('search', { q: trimmed }, state.route !== 'search');
+        }, 350);
+      } else if (!trimmed && state.route === 'search') {
+        navigate('search', { q: '' }, false);
+      }
     });
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        navigate('search', { q: searchInput.value.trim() });
-      }
-    });
-    searchInput.addEventListener('focus', () => {
-      if (state.route !== 'search') {
-        navigate('search', { q: searchInput.value.trim() });
+        clearTimeout(searchDebounce);
+        navigate('search', { q: searchInput.value.trim() }, state.route !== 'search');
       }
     });
     searchClear.addEventListener('click', () => {
+      clearTimeout(searchDebounce);
       searchInput.value = '';
       searchClear.classList.add('hidden');
       navigate('search', { q: '' }, false);
@@ -3336,7 +3459,7 @@
     });
 
     // Auth overlay actions
-    const openDeviceUrl = () => window.kino.openExternal(state.authCodeData?.verification_uri || 'https://kino.pub/device');
+    const openDeviceUrl = () => window.kino.openExternal('https://kino.watch/device');
     $('#auth-open-link').addEventListener('click', openDeviceUrl);
     $('#auth-open-btn').addEventListener('click', openDeviceUrl);
     $('#auth-refresh-btn').addEventListener('click', startDeviceAuth);

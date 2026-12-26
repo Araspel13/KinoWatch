@@ -56,12 +56,7 @@ struct ExpandableSearchOverlay: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(
-                        Capsule()
-                            .stroke(AppTheme.glassStroke(colorScheme), lineWidth: 1)
-                    )
-                    .shadow(color: AppTheme.subtleShadow(colorScheme), radius: 8, y: 3)
+                    .kwLiquidGlassCapsule(interactive: true)
 
                     Button("Отмена") {
                         close()
@@ -180,7 +175,7 @@ struct ExpandableSearchOverlay: View {
                     .padding(.vertical, 6)
                 }
             }
-            .background(AppTheme.canvas(colorScheme).ignoresSafeArea())
+            .background(.ultraThinMaterial, ignoresSafeAreaEdges: .all)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: KinoItem.self) { item in
                 DetailView(itemId: item.id, previewItem: item)
@@ -226,6 +221,7 @@ struct ExpandableSearchOverlay: View {
     private func close() {
         debounceTask?.cancel()
         isFieldFocused = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
             router.isSearchExpanded = false
         }

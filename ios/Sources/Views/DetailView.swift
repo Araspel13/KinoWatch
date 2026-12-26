@@ -106,6 +106,7 @@ struct DetailView: View {
         .background(Color(hex: "#090B10").ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: KinoItem.self) { next in
             DetailView(itemId: next.id, previewItem: next)

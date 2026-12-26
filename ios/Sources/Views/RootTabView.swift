@@ -46,5 +46,6 @@ struct RootTabView: View {
             }
             .tag(3)
         }
+        .kwTabBarMinimizeOnScroll()
     }
 }

@@ -11,69 +11,58 @@ struct DownloadsView: View {
     @State private var showClearConfirm = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            if isRootTab {
-                TopGlassHeader(title: "Загрузки") {
-                    if !downloads.records.isEmpty {
-                        Button {
-                            showClearConfirm = true
-                        } label: {
-                            Image(systemName: "trash")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(.red)
-                                .frame(width: 36, height: 36)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .overlay(Circle().stroke(AppTheme.glassStroke(colorScheme), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Удалить все загрузки")
-                    }
+        List {
+            if downloads.records.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "arrow.down.circle")
+                        .font(.system(size: 42))
+                        .foregroundColor(.secondary)
+                    Text("Загрузок пока нет")
+                        .font(.kwDisplay(18, weight: .bold, style: settings.fontStyle))
+                    Text("Нажмите «Скачать» на странице фильма или серии. Все дорожки и субтитры сохраняются автоматически.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
                 }
-            }
-
-            List {
-                if downloads.records.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "arrow.down.circle")
-                            .font(.system(size: 42))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 48)
+                .listRowBackground(Color.clear)
+            } else {
+                Section {
+                    HStack {
+                        Label("Занято на iPhone", systemImage: "internaldrive")
+                            .font(.caption.weight(.semibold))
                             .foregroundColor(.secondary)
-                        Text("Загрузок пока нет")
-                            .font(.kwDisplay(18, weight: .bold, style: settings.fontStyle))
-                        Text("Нажмите «Скачать» на странице фильма или серии. Все дорожки и субтитры сохраняются автоматически.")
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
+                        Spacer()
+                        Text(downloads.totalDiskUsageString())
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundColor(.primary)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 48)
                     .listRowBackground(Color.clear)
-                } else {
-                    Section {
-                        HStack {
-                            Label("Занято на iPhone", systemImage: "internaldrive")
-                                .font(.caption.weight(.semibold))
-                                .foregroundColor(.secondary)
-                            Spacer()
-                            Text(downloads.totalDiskUsageString())
-                                .font(.caption.weight(.bold).monospacedDigit())
-                                .foregroundColor(.primary)
-                        }
-                        .listRowBackground(Color.clear)
-                    }
+                }
 
-                    Section {
-                        ForEach(downloads.records) { rec in
-                            rowView(rec)
-                        }
+                Section {
+                    ForEach(downloads.records) { rec in
+                        rowView(rec)
                     }
                 }
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
         .background(AppTheme.canvas(colorScheme).ignoresSafeArea())
-        .navigationTitle(isRootTab ? "" : "Загрузки")
-        .toolbar(isRootTab ? .hidden : .visible, for: .navigationBar)
+        .modifier(OptionalRootToolbar(isRootTab: isRootTab, title: "Загрузки", hideBar: false) {
+            if !downloads.records.isEmpty {
+                Button(role: .destructive) {
+                    showClearConfirm = true
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.red)
+                }
+                .accessibilityLabel("Удалить все загрузки")
+            }
+        })
         .alert("Удалить все загрузки?", isPresented: $showClearConfirm) {
             Button("Отмена", role: .cancel) {}
             Button("Удалить всё", role: .destructive) {

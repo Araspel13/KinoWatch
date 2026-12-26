@@ -12,171 +12,163 @@ struct HomeView: View {
     @State private var heroIndex = 0
     @State private var randomItem: KinoItem?
     @State private var isPickingRandom = false
+    @State private var hideHeader = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            TopGlassHeader(title: "kino.watch", isBrand: true) {
-                Button {
-                    pickLuckyTitle()
-                } label: {
-                    Group {
-                        if isPickingRandom {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "dice.fill")
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(.primary)
+        ScrollView {
+            ScrollOffsetAnchor()
+            if isLoading && home == nil {
+                HomeSkeletonView()
+            } else if let err = errorMsg, home == nil {
+                VStack(spacing: 14) {
+                    Image(systemName: "wifi.exclamationmark")
+                        .font(.system(size: 42))
+                        .foregroundColor(.secondary)
+                    Text("Не удалось загрузить главную")
+                        .font(.kwDisplay(18, weight: .bold, style: settings.fontStyle))
+                    Text(err)
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                    HStack(spacing: 10) {
+                        Button("Повторить") {
+                            Task { await load() }
                         }
+                        .buttonStyle(.borderedProminent)
+                        Button("Сменить зеркало") {
+                            router.isProfileMenuPresented = true
+                        }
+                        .buttonStyle(.bordered)
                     }
-                    .frame(width: 36, height: 36)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().stroke(AppTheme.glassStroke(colorScheme), lineWidth: 1))
-                    .shadow(color: AppTheme.subtleShadow(colorScheme), radius: 6, y: 2)
                 }
-                .buttonStyle(.plain)
-                .disabled(isPickingRandom)
-                .accessibilityLabel("Мне повезёт")
-            }
-
-            ScrollView {
-                if isLoading && home == nil {
-                    HomeSkeletonView()
-                } else if let err = errorMsg, home == nil {
-                    VStack(spacing: 14) {
-                        Image(systemName: "wifi.exclamationmark")
-                            .font(.system(size: 42))
-                            .foregroundColor(.secondary)
-                        Text("Не удалось загрузить главную")
-                            .font(.kwDisplay(18, weight: .bold, style: settings.fontStyle))
-                        Text(err)
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                        HStack(spacing: 10) {
-                            Button("Повторить") {
-                                Task { await load() }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            Button("Сменить зеркало") {
-                                router.isProfileMenuPresented = true
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-                    .padding(32)
-                    .frame(maxWidth: .infinity, minHeight: 380)
-                } else if let data = home {
-                    LazyVStack(alignment: .leading, spacing: 24) {
-                        // Continue Watching
-                        if !data.continueWatching.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack {
-                                    Text("Продолжить просмотр")
-                                        .font(.kwDisplay(20, weight: .bold, style: settings.fontStyle))
-                                    Spacer()
-                                    NavigationLink("История") {
-                                        HistoryView()
-                                    }
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundColor(settings.effectiveAccent(for: colorScheme))
+                .padding(32)
+                .frame(maxWidth: .infinity, minHeight: 380)
+            } else if let data = home {
+                LazyVStack(alignment: .leading, spacing: 24) {
+                    // Continue Watching
+                    if !data.continueWatching.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Text("Продолжить просмотр")
+                                    .font(.kwDisplay(20, weight: .bold, style: settings.fontStyle))
+                                Spacer()
+                                NavigationLink("История") {
+                                    HistoryView()
                                 }
-                                .padding(.horizontal, 16)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(settings.effectiveAccent(for: colorScheme))
+                            }
+                            .padding(.horizontal, 16)
 
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    LazyHStack(spacing: 12) {
-                                        ForEach(data.continueWatching) { cw in
-                                            NavigationLink(value: cw.item) {
-                                                ContinueWatchingCardView(
-                                                    cw: cw,
-                                                    onPlay: {
-                                                        router.quickPlay(itemId: cw.id, api: api, season: cw.season, episode: cw.episode)
-                                                    },
-                                                    onRemove: {
-                                                        Task {
-                                                            try? await api.clearItemHistory(id: cw.id)
-                                                            await load(silent: true)
-                                                            router.showToast("Убрано из «Продолжить просмотр»")
-                                                        }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(spacing: 12) {
+                                    ForEach(data.continueWatching) { cw in
+                                        NavigationLink(value: cw.item) {
+                                            ContinueWatchingCardView(
+                                                cw: cw,
+                                                onPlay: {
+                                                    router.quickPlay(itemId: cw.id, api: api, season: cw.season, episode: cw.episode)
+                                                },
+                                                onRemove: {
+                                                    Task {
+                                                        try? await api.clearItemHistory(id: cw.id)
+                                                        await load(silent: true)
+                                                        router.showToast("Убрано из «Продолжить просмотр»")
                                                     }
-                                                )
-                                            }
-                                            .buttonStyle(.plain)
+                                                }
+                                            )
                                         }
+                                        .buttonStyle(.plain)
                                     }
-                                    .padding(.horizontal, 16)
-                                }
-                            }
-                        }
-
-                        // Trending Hero Carousel with Ambient Glow
-                        if !data.trending.isEmpty {
-                            ZStack {
-                                RadialGradient(
-                                    colors: [
-                                        settings.effectiveAccent(for: colorScheme).opacity(colorScheme == .dark ? 0.24 : 0.14),
-                                        Color.clear
-                                    ],
-                                    center: .center,
-                                    startRadius: 20,
-                                    endRadius: 240
-                                )
-                                .frame(height: 290)
-                                .allowsHitTesting(false)
-
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text("Сейчас в тренде")
-                                        .font(.kwDisplay(20, weight: .bold, style: settings.fontStyle))
-                                        .padding(.horizontal, 16)
-
-                                    TabView(selection: $heroIndex) {
-                                        ForEach(Array(data.trending.prefix(8).enumerated()), id: \.element.id) { idx, item in
-                                            heroCard(item)
-                                                .tag(idx)
-                                                .padding(.horizontal, 16)
-                                        }
-                                    }
-                                    .tabViewStyle(.page(indexDisplayMode: .automatic))
-                                    .frame(height: 234)
-                                }
-                            }
-                        }
-
-                        // Shelves
-                        ForEach(data.shelves) { shelf in
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack {
-                                    Text(shelf.title)
-                                        .font(.kwDisplay(20, weight: .bold, style: settings.fontStyle))
-                                    Spacer()
-                                    NavigationLink("Все") {
-                                        CatalogView(initialCategory: shelf.category, initialShortcut: shelf.shortcut)
-                                    }
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundColor(settings.effectiveAccent(for: colorScheme))
                                 }
                                 .padding(.horizontal, 16)
-
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    LazyHStack(alignment: .top, spacing: 12) {
-                                        ForEach(shelf.items) { item in
-                                            NavigationLink(value: item) {
-                                                PosterCardView(item: item, width: 132)
-                                            }
-                                            .buttonStyle(.plain)
-                                        }
-                                    }
-                                    .padding(.horizontal, 16)
-                                }
                             }
                         }
                     }
-                    .padding(.vertical, 10)
+
+                    // Trending Hero Carousel with Ambient Glow
+                    if !data.trending.isEmpty {
+                        ZStack {
+                            RadialGradient(
+                                colors: [
+                                    settings.effectiveAccent(for: colorScheme).opacity(colorScheme == .dark ? 0.24 : 0.14),
+                                    Color.clear
+                                ],
+                                center: .center,
+                                startRadius: 20,
+                                endRadius: 240
+                            )
+                            .frame(height: 290)
+                            .allowsHitTesting(false)
+
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("Сейчас в тренде")
+                                    .font(.kwDisplay(20, weight: .bold, style: settings.fontStyle))
+                                    .padding(.horizontal, 16)
+
+                                TabView(selection: $heroIndex) {
+                                    ForEach(Array(data.trending.prefix(8).enumerated()), id: \.element.id) { idx, item in
+                                        heroCard(item)
+                                            .tag(idx)
+                                            .padding(.horizontal, 16)
+                                    }
+                                }
+                                .tabViewStyle(.page(indexDisplayMode: .automatic))
+                                .frame(height: 234)
+                            }
+                        }
+                    }
+
+                    // Shelves
+                    ForEach(data.shelves) { shelf in
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Text(shelf.title)
+                                    .font(.kwDisplay(20, weight: .bold, style: settings.fontStyle))
+                                Spacer()
+                                NavigationLink("Все") {
+                                    CatalogView(initialCategory: shelf.category, initialShortcut: shelf.shortcut)
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundColor(settings.effectiveAccent(for: colorScheme))
+                            }
+                            .padding(.horizontal, 16)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(alignment: .top, spacing: 12) {
+                                    ForEach(shelf.items) { item in
+                                        NavigationLink(value: item) {
+                                            PosterCardView(item: item, width: 132)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.horizontal, 16)
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+        }
+        .coordinateSpace(name: "kwScroll")
+        .trackScrollForChrome(hideChrome: $hideHeader)
+        .refreshable { await load() }
+        .background(AppTheme.canvas(colorScheme).ignoresSafeArea())
+        .kwRootToolbar(title: "kino.watch", isBrand: true, hideBar: hideHeader) {
+            Button {
+                pickLuckyTitle()
+            } label: {
+                if isPickingRandom {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "dice.fill")
+                        .font(.system(size: 14, weight: .semibold))
                 }
             }
-            .refreshable { await load() }
+            .disabled(isPickingRandom)
+            .accessibilityLabel("Мне повезёт")
         }
-        .background(AppTheme.canvas(colorScheme).ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(for: KinoItem.self) { item in
             DetailView(itemId: item.id, previewItem: item)
         }

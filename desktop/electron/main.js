@@ -11,6 +11,11 @@ const isCodecCheck = process.argv.includes('--check-codecs');
 // Enable HTML5 video.audioTracks so downloaded multi-audio MP4s can switch tracks inside KinoWatch
 app.commandLine.appendSwitch('enable-blink-features', 'AudioVideoTracks');
 
+// Fix Windows DWM hardware video overlay hiding player controls in fullscreen until subtitles repaint
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('disable-direct-composition-video-overlays');
+}
+
 let mainWin = null;
 let api = null;
 let downloads = null;
@@ -189,7 +194,7 @@ function configureNetworkHeaders() {
         delete headers.origin;
       }
       if (!headers['User-Agent']) {
-        headers['User-Agent'] = 'KinoWatch-Windows/1.1';
+        headers['User-Agent'] = 'KinoWatch-Desktop/1.2.4';
       }
       callback({ requestHeaders: headers });
     }
@@ -286,6 +291,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       webSecurity: false,
+      backgroundThrottling: true,
     },
   });
 
@@ -516,5 +522,8 @@ app.on('before-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  if (!isMac) app.quit();
+  const hasActiveDl = Boolean(downloads && downloads.list().some((d) => d.status === 'downloading'));
+  if (!isMac || !hasActiveDl) {
+    app.quit();
+  }
 });

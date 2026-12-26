@@ -112,7 +112,15 @@ struct ProfileMenuSheet: View {
             Divider().opacity(0.5)
 
             HStack(spacing: 10) {
-                Picker("Тема", selection: $settings.themeMode) {
+                Picker("Тема", selection: Binding(
+                    get: { settings.themeMode },
+                    set: { mode in
+                        Haptics.selection()
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            settings.themeMode = mode
+                        }
+                    }
+                )) {
                     ForEach(ThemeMode.allCases) { mode in
                         Text(mode.title).tag(mode)
                     }
@@ -210,7 +218,7 @@ struct ProfileMenuSheet: View {
                         .padding(.vertical, 12)
                         .liquidGlass(cornerRadius: 15)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LiquidPressButtonStyle())
                 }
             }
         }
@@ -241,7 +249,7 @@ struct ProfileMenuSheet: View {
                 .padding(.vertical, 13)
                 .liquidGlass(cornerRadius: 18)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(LiquidPressButtonStyle())
         }
     }
 

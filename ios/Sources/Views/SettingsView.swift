@@ -185,6 +185,8 @@ struct SettingsView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppTheme.canvas(colorScheme).ignoresSafeArea())
         .navigationTitle("Настройки")
         .onAppear {
             cacheSize = ImageCacheService.shared.diskUsageString()

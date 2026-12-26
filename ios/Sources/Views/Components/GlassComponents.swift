@@ -96,6 +96,9 @@ struct ShimmerBox: View {
                     phase = 1.4
                 }
             }
+            .onDisappear {
+                phase = -1.0
+            }
         }
     }
 }
@@ -396,18 +399,23 @@ struct GlassCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .background {
+                ZStack {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(AppTheme.glassSheen(colorScheme))
+                }
+            }
             .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(AppTheme.glassStroke(colorScheme), lineWidth: 1)
+                shape.stroke(AppTheme.glassStroke(colorScheme), lineWidth: 1)
             )
-            .shadow(color: AppTheme.subtleShadow(colorScheme), radius: 10, y: 4)
+            .shadow(color: AppTheme.subtleShadow(colorScheme), radius: 12, y: 5)
     }
 }
 
 extension View {
     func liquidGlass(cornerRadius: CGFloat = 18) -> some View {
-        modifier(GlassCardModifier(cornerRadius: cornerRadius))
+        kwLiquidGlass(cornerRadius: cornerRadius)
     }
 }

@@ -27,7 +27,7 @@ final class AppRouter: ObservableObject {
 
     func showToast(_ msg: String) {
         toastTask?.cancel()
-        withAnimation(.easeOut(duration: 0.2)) {
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
             toastMessage = msg
         }
         toastTask = Task {
@@ -41,7 +41,7 @@ final class AppRouter: ObservableObject {
 
     func openSearch(query: String) {
         pendingSearchQuery = query
-        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
             isSearchExpanded = true
         }
     }
@@ -122,7 +122,12 @@ struct KinoWatchApp: App {
 
                     if router.isSearchExpanded && settings.isAuthenticated {
                         ExpandableSearchOverlay()
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                            .transition(
+                                .asymmetric(
+                                    insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)),
+                                    removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .topTrailing))
+                                )
+                            )
                             .zIndex(50)
                     }
 
@@ -131,8 +136,8 @@ struct KinoWatchApp: App {
                             .font(.subheadline.weight(.medium))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .liquidGlass(cornerRadius: 99)
-                            .padding(.bottom, 78)
+                            .kwLiquidGlassCapsule()
+                            .padding(.bottom, 74)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                             .zIndex(99)
                     }
@@ -142,13 +147,17 @@ struct KinoWatchApp: App {
             .environmentObject(api)
             .environmentObject(downloads)
             .environmentObject(router)
-            .preferredColorScheme(settings.themeMode.colorScheme)
+            .onAppear {
+                settings.applyWindowInterfaceStyle(animated: false)
+            }
             .sheet(isPresented: $router.isProfileMenuPresented) {
-                ProfileMenuSheet()
-                    .environmentObject(settings)
-                    .environmentObject(api)
-                    .environmentObject(downloads)
-                    .environmentObject(router)
+                AdaptiveTintContainer {
+                    ProfileMenuSheet()
+                }
+                .environmentObject(settings)
+                .environmentObject(api)
+                .environmentObject(downloads)
+                .environmentObject(router)
             }
             .fullScreenCover(item: $router.activePlayback) { req in
                 PlayerView(request: req)
@@ -161,9 +170,12 @@ struct KinoWatchApp: App {
                 set: { if !$0 { router.bookmarkTargetItemId = nil } }
             )) {
                 if let itemId = router.bookmarkTargetItemId {
-                    BookmarkPickerSheet(itemId: itemId)
-                        .environmentObject(api)
-                        .environmentObject(router)
+                    AdaptiveTintContainer {
+                        BookmarkPickerSheet(itemId: itemId)
+                    }
+                    .environmentObject(settings)
+                    .environmentObject(api)
+                    .environmentObject(router)
                 }
             }
             .task {
