@@ -14,7 +14,7 @@
     <img src="https://img.shields.io/github/v/release/Araspel13/KinoWatch?style=for-the-badge&color=1D7BE8&label=Release" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/iOS-1.3.6-0A84FF?style=for-the-badge&logo=apple&logoColor=white" alt="iOS 1.3.6" />
-  <img src="https://img.shields.io/badge/Android-1.1.7-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 1.1.7" />
+  <img src="https://img.shields.io/badge/Android-1.1.8-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 1.1.8" />
   <img src="https://img.shields.io/badge/Windows-1.2.7-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 1.2.7" />
   <img src="https://img.shields.io/badge/macOS-1.2.7%20arm64-1C202B?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 1.2.7" />
   <a href="https://github.com/Araspel13/KinoWatch/releases">
@@ -33,7 +33,7 @@
 | Платформа | Версия | Файл | Установка |
 | --- | --- | --- | --- |
 | **iOS (iPhone)** | `1.3.6` | `KinoWatch-iOS-1.3.6.ipa` | Неподписанный IPA — установка через **GBox**, **AltStore** или **SideStore** |
-| **Android / Android TV** | `1.1.7` | `KinoWatch-Android-1.1.7.apk` | Обычная установка APK (адаптирован под телефоны, складные экраны и ТВ) |
+| **Android / Android TV** | `1.1.8` | `KinoWatch-Android-1.1.8.apk` | Обычная установка APK (адаптирован под телефоны, складные экраны и ТВ) |
 | **Windows (10/11 x64)** | `1.2.7` | `KinoWatch-Windows-Setup-1.2.7.exe` | Установщик в один клик (со встроенным `ffmpeg`), обновление поверх без потери входа |
 | **macOS (Apple Silicon M1–M5)** | `1.2.7` | `KinoWatch-macOS-1.2.7-arm64.zip` | Распаковать архив и запустить **`Установить KinoWatch.command`** (со встроенным `ffmpeg`) |
 
@@ -85,9 +85,11 @@
 
 ---
 
-### 🤖 Android / Android TV (`v1.1.7`)
+### 🤖 Android / Android TV (`v1.1.8`)
 Готовый APK, адаптированный под смартфоны, складные экраны (**Samsung Galaxy Fold** — внешний и внутренний дисплеи) и **Android TV**.
 
+- **Фирменные цветные рейтинги в карточке фильма**: золотой **IMDb**, оранжевый **Кинопоиск**, зелёный **kino.watch** и акцентный бейдж **4K** (в едином стиле с iOS и Desktop).
+- **Исправления `v1.1.8` (сборка 234)**: убрано перекрытие первой серии верхней стеклянной панелью, экран «Загрузки» симметрично выровнен на раскрытом Fold, исправлена видимость иконок и текста в «Поиске» в светлой теме.
 - Светлая и тёмная темы с корректным контрастом и эффектом жидкого стекла в боковом меню.
 - Стартовый экран «Продолжить просмотр» с аккуратным адаптивным позиционированием пилюли навигации.
 - Оптимизированный плеер с краткими кодами озвучки и субтитров (`RU` / `EN` / `CC`) и тёмной темой независимо от системной.
