@@ -66,6 +66,9 @@ struct WatchingView: View {
         .navigationDestination(for: KinoItem.self) { item in
             DetailView(itemId: item.id, previewItem: item)
         }
+        .onAppear {
+            hideHeader = false
+        }
         .onChange(of: router.playbackRevision) { _ in
             Task { await load() }
         }

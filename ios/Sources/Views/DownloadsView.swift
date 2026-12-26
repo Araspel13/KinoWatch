@@ -19,7 +19,7 @@ struct DownloadsView: View {
                         .foregroundColor(.secondary)
                     Text("Загрузок пока нет")
                         .font(.kwDisplay(18, weight: .bold, style: settings.fontStyle))
-                    Text("Нажмите «Скачать» на странице фильма или серии. Все дорожки и субтитры сохраняются автоматически.")
+                    Text("Нажмите «Скачать» на странице фильма или серии. Файлы .mp4 сохраняются также в приложение «Файлы» → «На iPhone» → «KinoWatch». Потоки HLS хранятся внутри KinoWatch со всеми озвучками.")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
@@ -29,14 +29,19 @@ struct DownloadsView: View {
                 .listRowBackground(Color.clear)
             } else {
                 Section {
-                    HStack {
-                        Label("Занято на iPhone", systemImage: "internaldrive")
-                            .font(.caption.weight(.semibold))
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Label("Занято на iPhone", systemImage: "internaldrive")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Text(downloads.totalDiskUsageString())
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundColor(.primary)
+                        }
+                        Text("Файлы .mp4 доступны также в приложении «Файлы» → «На iPhone» → «KinoWatch». Потоки HLS хранятся внутри KinoWatch со всеми озвучками.")
+                            .font(.caption2)
                             .foregroundColor(.secondary)
-                        Spacer()
-                        Text(downloads.totalDiskUsageString())
-                            .font(.caption.weight(.bold).monospacedDigit())
-                            .foregroundColor(.primary)
                     }
                     .listRowBackground(Color.clear)
                 }
@@ -96,13 +101,23 @@ struct DownloadsView: View {
             VStack(spacing: 8) {
                 switch rec.status {
                 case .completed:
-                    Button {
-                        Haptics.light()
-                        playOffline(rec)
-                    } label: {
-                        Image(systemName: "play.circle.fill")
-                            .font(.title2)
-                            .foregroundColor(settings.effectiveAccent(for: colorScheme))
+                    HStack(spacing: 12) {
+                        if rec.isMP4, let localURL = downloads.localAssetURL(for: rec) {
+                            ShareLink(item: localURL) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.title3)
+                                    .foregroundColor(.secondary)
+                            }
+                            .accessibilityLabel("Поделиться файлом")
+                        }
+                        Button {
+                            Haptics.light()
+                            playOffline(rec)
+                        } label: {
+                            Image(systemName: "play.circle.fill")
+                                .font(.title2)
+                                .foregroundColor(settings.effectiveAccent(for: colorScheme))
+                        }
                     }
                 case .downloading:
                     Button {
@@ -124,6 +139,13 @@ struct DownloadsView: View {
             }
             .buttonStyle(.plain)
         }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if rec.status == .completed {
+                Haptics.light()
+                playOffline(rec)
+            }
+        }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) {
                 downloads.remove(id: rec.id)
@@ -138,10 +160,14 @@ struct DownloadsView: View {
         let pct = Int((rec.progress * 100).rounded())
         let size = downloads.sizeString(for: rec)
         let sizeSuffix = size.isEmpty ? "" : " · \(size)"
+        let fmt = rec.isMP4 ? "MP4" : "HLS"
         switch rec.status {
-        case .completed: return "\(rec.quality) · Готово к просмотру\(sizeSuffix)"
-        case .downloading: return "\(rec.quality) · Загрузка \(pct)%"
-        case .paused: return "\(rec.quality) · На паузе (\(pct)%)"
+        case .completed:
+            return rec.isMP4
+                ? "MP4 · \(rec.quality) · В «Файлы» → KinoWatch\(sizeSuffix)"
+                : "HLS · \(rec.quality) · Готово\(sizeSuffix)"
+        case .downloading: return "\(fmt) · \(rec.quality) · Загрузка \(pct)%"
+        case .paused: return "\(fmt) · \(rec.quality) · На паузе (\(pct)%)"
         case .failed: return "Ошибка: \(rec.errorMessage)"
         }
     }
@@ -166,7 +192,12 @@ struct DownloadsView: View {
             duration: nil,
             watched: nil,
             watching: nil,
-            files: [KinoFile(quality: rec.quality, url: KinoFileURL(http: nil, hls: url.absoluteString, hls2: nil, hls4: url.absoluteString))],
+            files: [KinoFile(quality: rec.quality, url: KinoFileURL(
+                http: rec.isMP4 ? url.absoluteString : nil,
+                hls: rec.isMP4 ? nil : url.absoluteString,
+                hls2: nil,
+                hls4: rec.isMP4 ? nil : url.absoluteString
+            ))],
             audios: nil,
             subtitles: nil
         )

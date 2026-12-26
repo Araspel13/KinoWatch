@@ -753,7 +753,8 @@
   }
 
   // ---- Search Screen ----
-  async function renderSearch(vp, { q = '' } = {}, seq = state.renderSeq) {
+  async function renderSearch(vp, params = {}, seq = state.renderSeq) {
+    const { q = '' } = params;
     const query = String(q || '').trim();
     const recent = state.settings.recentSearches || [];
     let html = `
@@ -779,7 +780,7 @@
     }
 
     if (query) {
-      const res = await window.kino.search(query, 1);
+      const res = await window.kino.search(query, 1, params.saveHistory !== false);
       if (isStaleRender(seq)) return;
       state.settings = await window.kino.getSettings();
       if (isStaleRender(seq)) return;
@@ -1101,15 +1102,16 @@
       return;
     }
 
-    const sig = list.map((d) => `${d.id}:${d.status}`).join('|');
+    const sig = list.map((d) => `${d.id}:${d.status}:${d.isHls ? 'h' : 'm'}`).join('|');
     if (box.dataset.dlSig === sig) {
       for (const d of list) {
         const card = box.querySelector(`.dl-card[data-dl-id="${CSS.escape(d.id)}"]`);
         if (!card) continue;
         const pct = getDownloadPct(d);
         const statusTxt = getDownloadStatusText(d, pct);
+        const fmtTag = d.isHls ? 'HLS (KinoWatch)' : 'MP4';
         const metaEl = card.querySelector('.dl-meta');
-        if (metaEl) metaEl.textContent = [d.quality, d.epTitle, statusTxt].filter(Boolean).join(' · ');
+        if (metaEl) metaEl.textContent = [d.quality, fmtTag, d.epTitle, statusTxt].filter(Boolean).join(' · ');
         const fillEl = card.querySelector('.dl-prog-fill');
         if (fillEl) {
           fillEl.style.width = `${pct}%`;
@@ -1124,12 +1126,13 @@
       const pct = getDownloadPct(d);
       const epTag = d.season && d.episode ? `S${String(d.season).padStart(2, '0')}E${String(d.episode).padStart(2, '0')}` : '';
       const statusTxt = getDownloadStatusText(d, pct);
+      const fmtTag = d.isHls ? 'HLS (KinoWatch)' : 'MP4';
       return `
         <div class="dl-card" data-dl-id="${esc(d.id)}">
           ${d.poster ? `<img class="dl-thumb" src="${esc(d.poster)}" alt="" />` : '<div class="dl-thumb"></div>'}
           <div class="dl-info">
             <div class="dl-title">${esc(d.title)}${epTag ? ` · ${epTag}` : ''}</div>
-            <div class="dl-meta">${esc([d.quality, d.epTitle, statusTxt].filter(Boolean).join(' · '))}</div>
+            <div class="dl-meta">${esc([d.quality, fmtTag, d.epTitle, statusTxt].filter(Boolean).join(' · '))}</div>
             <div class="dl-prog-track"><div class="dl-prog-fill ${d.status === 'completed' ? 'done' : ''}" style="width:${d.status === 'completed' ? 100 : pct}%"></div></div>
           </div>
           <div class="dl-actions">
@@ -1203,10 +1206,10 @@
       return;
     }
     const sampleFiles = eps[0].files.filter(hasStream);
-    const audioCount = Array.isArray(eps[0]?.audios) ? eps[0].audios.length : 0;
-    const audioHint = audioCount > 1
-      ? `Все аудиодорожки (${audioCount}) и субтитры сохраняются в файл автоматически`
-      : 'Все аудиодорожки и субтитры сохраняются в файл автоматически';
+    let selectedFmt = state.settings.downloadFormat === 'hls' ? 'hls' : 'mp4';
+    const descForFmt = (fmt) => fmt === 'mp4'
+      ? 'Обычный .mp4 фильм со всеми озвучками (встроенный FFmpeg) — открывается в QuickTime, VLC, IINA, Finder, Windows и KinoWatch'
+      : 'Все аудиодорожки и субтитры для офлайн-просмотра внутри KinoWatch';
     const titleLabel = eps.length > 1
       ? `Скачать сезон ${seasonNum} (${eps.length} сер.)`
       : (seasonNum ? `Скачать S${seasonNum}E${eps[0].number}` : `Скачать фильм`);
@@ -1216,8 +1219,14 @@
     bd.innerHTML = `
       <div class="modal-card">
         <h3 style="margin-bottom:6px;">${esc(titleLabel)}</h3>
-        <div class="muted" style="margin-bottom:6px;">${esc(item.title.split(' / ')[0])}</div>
-        <div class="muted" style="font-size:12px;opacity:0.82;margin-bottom:14px;">${esc(audioHint)}</div>
+        <div class="muted" style="margin-bottom:12px;">${esc(item.title.split(' / ')[0])}</div>
+        <div style="margin-bottom:10px;">
+          <div class="seg-group" id="dl-fmt-seg" style="display:flex;width:100%;">
+            <button class="seg-btn ${selectedFmt === 'mp4' ? 'active' : ''}" data-fmt="mp4" style="flex:1;padding:7px 10px;">Видеофайл (.mp4)</button>
+            <button class="seg-btn ${selectedFmt === 'hls' ? 'active' : ''}" data-fmt="hls" style="flex:1;padding:7px 10px;">Все озвучки (HLS)</button>
+          </div>
+        </div>
+        <div id="dl-fmt-desc" class="muted" style="font-size:12px;opacity:0.86;margin-bottom:14px;">${esc(descForFmt(selectedFmt))}</div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
           ${sampleFiles.map((f) => `
             <button class="nav-item" data-pick-dl-q="${esc(f.quality)}">
@@ -1231,11 +1240,21 @@
         </div>
       </div>
     `;
+    $$('#dl-fmt-seg .seg-btn', bd).forEach((segBtn) => {
+      segBtn.addEventListener('click', () => {
+        selectedFmt = segBtn.dataset.fmt === 'hls' ? 'hls' : 'mp4';
+        $$('#dl-fmt-seg .seg-btn', bd).forEach((b) => b.classList.toggle('active', b === segBtn));
+        const descEl = $('#dl-fmt-desc', bd);
+        if (descEl) descEl.textContent = descForFmt(selectedFmt);
+      });
+    });
     $('#dl-modal-close').addEventListener('click', () => bd.classList.add('hidden'));
     $$('[data-pick-dl-q]', bd).forEach((btn) => {
       btn.addEventListener('click', async () => {
         const q = btn.dataset.pickDlQ;
         bd.classList.add('hidden');
+        state.settings.downloadFormat = selectedFmt;
+        window.kino.saveSettings({ downloadFormat: selectedFmt }).catch(() => {});
         let started = 0;
         for (const ep of eps) {
           const streamFiles = (ep.files || []).filter(hasStream);
@@ -1250,6 +1269,7 @@
             episode: seasonNum ? ep.number : null,
             epTitle: seasonNum ? (ep.title || `Серия ${ep.number}`) : '',
             quality: picked.quality || q,
+            format: selectedFmt,
             hlsUrl: picked.url?.hls4 || picked.url?.hls2 || picked.url?.hls || '',
             url: picked.url?.http || '',
             subtitles: ep.subtitles || [],
@@ -1257,7 +1277,8 @@
           started++;
         }
         if (started > 0) {
-          toast(started > 1 ? `В загрузки добавлено серий: ${started}` : 'Добавлено в «Загрузки»');
+          const fmtLabel = selectedFmt === 'mp4' ? '.mp4' : 'HLS';
+          toast(started > 1 ? `В загрузки добавлено серий (${fmtLabel}): ${started}` : `Добавлено в «Загрузки» (${fmtLabel})`);
         }
       });
     });
@@ -1964,7 +1985,7 @@
           <div class="setting-row">
             <div>
               <div class="setting-label">KinoWatch Desktop</div>
-              <div class="setting-desc">Версия 1.2.4 · Нативный клиент ${window.kino.platform === 'darwin' ? 'macOS' : 'Windows'} (H.264/HEVC/AAC)</div>
+              <div class="setting-desc">Версия 1.2.7 · Нативный клиент ${window.kino.platform === 'darwin' ? 'macOS' : 'Windows'} (H.264/HEVC/AAC)</div>
             </div>
           </div>
         </div>
@@ -2120,6 +2141,7 @@
     subCues: [],
     activeSubSource: '',
     activeSubKey: '',
+    activeHlsTextTrack: null,
     audioTracks: [],
     activeAudioIdx: 0,
     audioPrefApplied: false,
@@ -2130,6 +2152,7 @@
     lastMouseY: -1,
     clickTimer: null,
     autoMarked: false,
+    introDismissed: false,
     nextTimer: null,
     hideTimer: null,
     syncTimer: null,
@@ -2214,11 +2237,14 @@
     pl.episode = episode;
     pl.isTrailer = isTrailer;
     pl.files = (episode.files || []).slice();
-    pl.subtitles = episode.subtitles || [];
+    pl.subtitles = Array.isArray(episode.subtitles) ? episode.subtitles : [];
     pl.subCues = [];
     pl.activeSubSource = '';
     pl.activeSubKey = '';
+    pl.activeHlsTextTrack = null;
     pl.autoMarked = false;
+    pl.introDismissed = false;
+    $('#pl-skip-intro-wrap')?.classList.add('hidden');
     $('#player-sub-overlay').textContent = '';
     $('#pl-sub-btn').textContent = 'CC';
     $('#pl-sub-btn').classList.remove('active');
@@ -2527,19 +2553,13 @@
 
   function renderActiveHlsCueOverlay() {
     if (pl.activeSubSource !== 'hls' || !pl.video?.textTracks) return;
-    const hlsTracks = pl.hls?.subtitleTracks || [];
-    const selTrackMeta = pl.hls && pl.hls.subtitleTrack >= 0 ? hlsTracks[pl.hls.subtitleTrack] : null;
-    const allTracks = Array.from(pl.video.textTracks);
-    for (const tt of allTracks) {
-      if (tt.mode === 'hidden') {
-        const lines = Array.from(tt.activeCues || []).map((c) => c.text).filter(Boolean);
-        $('#player-sub-overlay').textContent = lines.join('\n').replace(/<[^>]+>/g, '');
-        return;
-      }
+    const tt = pl.activeHlsTextTrack;
+    if (tt && tt.mode === 'hidden') {
+      const lines = Array.from(tt.activeCues || []).map((c) => c.text).filter(Boolean);
+      $('#player-sub-overlay').textContent = lines.join('\n').replace(/<[^>]+>/g, '');
+      return;
     }
-    if (selTrackMeta) {
-      $('#player-sub-overlay').textContent = '';
-    }
+    $('#player-sub-overlay').textContent = '';
   }
 
   function syncHlsSubtitleCues() {
@@ -2548,6 +2568,7 @@
     const allTracks = Array.from(video.textTracks);
     const activeIdx = (pl.activeSubSource === 'hls' && pl.hls) ? pl.hls.subtitleTrack : -1;
     const hlsMeta = activeIdx >= 0 ? (pl.hls?.subtitleTracks?.[activeIdx] || null) : null;
+    pl.activeHlsTextTrack = null;
 
     allTracks.forEach((tt, idx) => {
       if (!tt._kinoBound) {
@@ -2559,7 +2580,12 @@
         (hlsMeta && !tt.label && tt.language && hlsMeta.lang && tt.language === hlsMeta.lang) ||
         idx === activeIdx
       );
-      tt.mode = isMatch ? 'hidden' : 'disabled';
+      if (isMatch && !pl.activeHlsTextTrack) {
+        pl.activeHlsTextTrack = tt;
+        tt.mode = 'hidden';
+      } else {
+        tt.mode = 'disabled';
+      }
     });
     renderActiveHlsCueOverlay();
   }
@@ -2813,7 +2839,7 @@
     const baseBottom = Math.max(28, Math.round(letterboxBottom + renderedH * 0.055));
     const controlsVisible = !ov.classList.contains('idle');
     const bottomBarH = $('#player-bottom')?.offsetHeight || 110;
-    const finalBottom = controlsVisible ? Math.max(baseBottom, bottomBarH + 14) : baseBottom;
+    const finalBottom = controlsVisible ? Math.max(baseBottom, bottomBarH + 30) : baseBottom;
     sub.style.bottom = `${finalBottom}px`;
   }
 
@@ -2901,9 +2927,14 @@
     }
 
     $('#pl-skip-intro')?.addEventListener('click', () => {
+      pl.introDismissed = true;
       video.currentTime = Math.min(video.duration || 0, (video.currentTime || 0) + 85);
-      $('#pl-skip-intro')?.classList.add('hidden');
+      $('#pl-skip-intro-wrap')?.classList.add('hidden');
       showPlayerToast('Заставка пропущена (+85с)');
+    });
+    $('#pl-skip-intro-close')?.addEventListener('click', () => {
+      pl.introDismissed = true;
+      $('#pl-skip-intro-wrap')?.classList.add('hidden');
     });
 
     $('#pl-next-now').addEventListener('click', () => {
@@ -2944,10 +2975,10 @@
         const cue = pl.subCues.find((c) => cur >= c.start && cur <= c.end);
         $('#player-sub-overlay').textContent = cue ? cue.text : '';
       }
-      const skipBtn = $('#pl-skip-intro');
-      if (skipBtn) {
-        const showSkip = !pl.isTrailer && Boolean(pl.seasonNum) && cur >= 15 && cur <= 240 && $('#player-next-overlay')?.classList.contains('hidden');
-        skipBtn.classList.toggle('hidden', !showSkip);
+      const skipWrap = $('#pl-skip-intro-wrap');
+      if (skipWrap) {
+        const showSkip = !pl.introDismissed && !pl.isTrailer && Boolean(pl.seasonNum) && cur >= 10 && cur <= 180 && $('#player-next-overlay')?.classList.contains('hidden');
+        skipWrap.classList.toggle('hidden', !showSkip);
       }
       if (!pl.autoMarked && !pl.isTrailer && dur > 30 && cur / dur >= 0.9 && pl.item && pl.episode) {
         pl.autoMarked = true;
@@ -3420,16 +3451,16 @@
       const trimmed = val.trim();
       if (trimmed.length >= 2) {
         searchDebounce = setTimeout(() => {
-          navigate('search', { q: trimmed }, state.route !== 'search');
+          navigate('search', { q: trimmed, saveHistory: false }, state.route !== 'search');
         }, 350);
       } else if (!trimmed && state.route === 'search') {
-        navigate('search', { q: '' }, false);
+        navigate('search', { q: '', saveHistory: false }, false);
       }
     });
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         clearTimeout(searchDebounce);
-        navigate('search', { q: searchInput.value.trim() }, state.route !== 'search');
+        navigate('search', { q: searchInput.value.trim(), saveHistory: true }, state.route !== 'search');
       }
     });
     searchClear.addEventListener('click', () => {

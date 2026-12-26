@@ -57,7 +57,11 @@ struct CatalogView: View {
                                         .padding(.horizontal, 13)
                                         .padding(.vertical, 7.5)
                                         .background(category == cat ? accent : Color.secondary.opacity(0.14), in: Capsule())
-                                        .foregroundColor(category == cat ? .white : .primary)
+                                        .foregroundColor(
+                                            category == cat
+                                                ? ((colorScheme == .dark && (settings.accentHex.uppercased() == "#7CC4FA" || settings.accentHex.uppercased() == "#E2E6EC")) ? .black : .white)
+                                                : .primary
+                                        )
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -195,7 +199,10 @@ struct CatalogView: View {
             .navigationDestination(for: KinoItem.self) { item in
                 DetailView(itemId: item.id, previewItem: item)
             }
-        .task {
+            .onAppear {
+                hideHeader = false
+            }
+            .task {
             if !didInit {
                 didInit = true
                 category = initialCategory

@@ -42,7 +42,7 @@ contextBridge.exposeInMainWorld('kino', {
   history: (page) => ipcRenderer.invoke('api:history', page),
   clearItemHistory: (id) => ipcRenderer.invoke('api:clearItemHistory', id),
   clearMediaHistory: (id) => ipcRenderer.invoke('api:clearMediaHistory', id),
-  search: (q, page) => ipcRenderer.invoke('api:search', { q, page }),
+  search: (q, page, saveHistory = true) => ipcRenderer.invoke('api:search', { q, page, saveHistory }),
   removeSearchHistory: (term) => ipcRenderer.invoke('api:removeSearchHistory', term),
   clearSearchHistory: () => ipcRenderer.invoke('api:clearSearchHistory'),
   item: (id) => ipcRenderer.invoke('api:item', id),

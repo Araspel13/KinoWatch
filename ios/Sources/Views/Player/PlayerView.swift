@@ -28,6 +28,7 @@ struct PlayerView: View {
     @State private var hudHideTask: Task<Void, Never>?
     @State private var dragKind: DragKind?
     @State private var dragStartValue: Double = 0
+    @State private var introDismissed = false
     @State private var volumeBridge = SystemVolumeBridge()
 
     private enum DragKind {
@@ -153,24 +154,42 @@ struct PlayerView: View {
                 }
 
                 // Skip Intro pill
-                if !isLocked && !vm.isTrailer && vm.currentSeasonNum != nil && vm.currentTime >= 15 && vm.currentTime <= 240 && vm.autoNextTarget == nil {
+                if !introDismissed && !isLocked && !vm.isTrailer && vm.currentSeasonNum != nil && vm.currentTime >= 10 && vm.currentTime <= 180 && vm.autoNextTarget == nil {
                     VStack {
                         Spacer()
                         HStack {
                             Spacer()
-                            Button {
-                                Haptics.light()
-                                vm.seek(by: 85)
-                                flashSeek("Заставка пропущена (+85с)")
-                            } label: {
-                                Label("Пропустить заставку", systemImage: "forward.end.fill")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 9)
-                                    .background(Color.black.opacity(0.72), in: Capsule())
-                                    .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+                            HStack(spacing: 0) {
+                                Button {
+                                    Haptics.light()
+                                    withAnimation(.easeOut(duration: 0.2)) { introDismissed = true }
+                                    vm.seek(by: 85)
+                                    flashSeek("Заставка пропущена (+85с)")
+                                } label: {
+                                    Label("Пропустить заставку", systemImage: "forward.end.fill")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundColor(.white)
+                                        .padding(.leading, 14)
+                                        .padding(.trailing, 10)
+                                        .padding(.vertical, 9)
+                                }
+                                Rectangle()
+                                    .fill(Color.white.opacity(0.22))
+                                    .frame(width: 1, height: 18)
+                                Button {
+                                    Haptics.light()
+                                    withAnimation(.easeOut(duration: 0.2)) { introDismissed = true }
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundColor(.white.opacity(0.85))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 9)
+                                }
+                                .accessibilityLabel("Скрыть кнопку пропуска заставки")
                             }
+                            .background(Color.black.opacity(0.72), in: Capsule())
+                            .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
                             .padding(.trailing, 18)
                             .padding(.bottom, showControls ? 148 : 30)
                         }
@@ -217,12 +236,16 @@ struct PlayerView: View {
             episodesSheet
         }
         .onAppear {
+            introDismissed = false
             vm.configure(request: request, settings: settings, api: api)
             if let sNum = request.seasonNum,
                let idx = request.item.seasons?.firstIndex(where: { $0.number == sNum }) {
                 episodesSeasonIdx = idx
             }
             scheduleHide()
+        }
+        .onChange(of: vm.currentEpisode.id) { _ in
+            introDismissed = false
         }
         .onDisappear {
             hideTask?.cancel()
@@ -771,6 +794,7 @@ final class PlayerViewModel: ObservableObject {
     private var statusObserver: NSKeyValueObservation?
     private var timeControlObserver: NSKeyValueObservation?
     private var syncTask: Task<Void, Never>?
+    private var subLoadTask: Task<Void, Never>?
     private var countdownTask: Task<Void, Never>?
     private var autoMarked = false
 
@@ -853,6 +877,8 @@ final class PlayerViewModel: ObservableObject {
         currentURL = url
         autoMarked = false
         playbackError = nil
+        subLoadTask?.cancel()
+        subLoadTask = nil
         externalCues = []
         activeExternalCue = nil
         cancelAutoNext()
@@ -979,6 +1005,8 @@ final class PlayerViewModel: ObservableObject {
 
     func selectSubtitle(_ opt: MediaTrackOption?) {
         guard let item = player.currentItem else { return }
+        subLoadTask?.cancel()
+        subLoadTask = nil
         externalCues = []
         activeExternalCue = nil
 
@@ -1005,14 +1033,17 @@ final class PlayerViewModel: ObservableObject {
                 }
             }
         } else if let urlStr = opt.externalURL, let url = URL(string: urlStr) {
-            Task {
+            subLoadTask = Task {
                 if let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) {
                     item.select(nil, in: group)
                 }
-                guard let (data, _) = try? await URLSession.shared.data(from: url),
+                guard !Task.isCancelled,
+                      let (data, _) = try? await URLSession.shared.data(from: url),
+                      !Task.isCancelled,
                       let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1251) else {
                     return
                 }
+                guard !Task.isCancelled else { return }
                 externalCues = SubtitleParser.parse(text, shift: opt.shift)
                 activeExternalCue = SubtitleParser.activeCue(in: externalCues, at: currentTime)
             }
@@ -1175,6 +1206,8 @@ final class PlayerViewModel: ObservableObject {
         sendProgress()
         cancelAutoNext()
         syncTask?.cancel()
+        subLoadTask?.cancel()
+        subLoadTask = nil
         if let timeObserver {
             player.removeTimeObserver(timeObserver)
             self.timeObserver = nil

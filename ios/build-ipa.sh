@@ -43,10 +43,10 @@ fi
 echo "3/3 Упаковка Payload/KinoWatch.app в .ipa..."
 mkdir -p build/Payload
 cp -R "$APP_PATH" build/Payload/
-(cd build && zip -r -y "../dist/KinoWatch-iOS-1.3.2.ipa" Payload >/dev/null)
+(cd build && zip -r -y "../dist/KinoWatch-iOS-1.3.6.ipa" Payload >/dev/null)
 
 echo ""
 echo "Готово! Неподписанный IPA сохранён в:"
-echo "  $(pwd)/dist/KinoWatch-iOS-1.3.2.ipa"
+echo "  $(pwd)/dist/KinoWatch-iOS-1.3.6.ipa"
 echo "Перекиньте его на iPhone и установите через GBox."
 open "$(pwd)/dist" 2>/dev/null || true

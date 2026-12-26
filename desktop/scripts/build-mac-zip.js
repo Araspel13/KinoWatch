@@ -186,15 +186,18 @@ async function build() {
   const outZipPath = path.join(root, 'dist', `KinoWatch-${ver}-arm64-mac.zip`);
   const asarPath = path.join(root, 'dist', 'win-unpacked', 'resources', 'app.asar');
   const icnsPath = path.join(root, 'assets', 'icon.icns');
+  const ffmpegMacPath = path.join(cacheDir, 'ffmpeg-darwin-arm64');
 
   if (!fs.existsSync(srcZipPath)) throw new Error(`Missing ${srcZipPath}`);
   if (!fs.existsSync(asarPath)) throw new Error(`Missing ${asarPath}`);
   if (!fs.existsSync(icnsPath)) throw new Error(`Missing ${icnsPath}`);
+  if (!fs.existsSync(ffmpegMacPath)) throw new Error(`Missing ${ffmpegMacPath}`);
 
   const entries = await listEntries(srcZipPath);
   const srcFd = fs.openSync(srcZipPath, 'r');
   const icnsBuf = fs.readFileSync(icnsPath);
   const asarBuf = fs.readFileSync(asarPath);
+  const ffmpegMacBuf = fs.readFileSync(ffmpegMacPath);
 
   const writer = new ZipWriter(outZipPath);
   let srcSymlinks = 0;
@@ -248,6 +251,11 @@ async function build() {
       externalFileAttributes: (0o100644 << 16),
     });
 
+    writer.addUncompressedEntry('KinoWatch.app/Contents/Resources/bin/ffmpeg', ffmpegMacBuf, {
+      versionMadeBy: 0x031e,
+      externalFileAttributes: (0o100755 << 16),
+    });
+
     const installCmd = [
       '#!/bin/bash',
       'set -e',
@@ -263,6 +271,10 @@ async function build() {
       'rm -rf "/Applications/KinoWatch.app"',
       'ditto "KinoWatch.app" "/Applications/KinoWatch.app"',
       'xattr -cr "/Applications/KinoWatch.app" 2>/dev/null || true',
+      'if [ -f "/Applications/KinoWatch.app/Contents/Resources/bin/ffmpeg" ]; then',
+      '  chmod +x "/Applications/KinoWatch.app/Contents/Resources/bin/ffmpeg"',
+      '  codesign --force --sign - "/Applications/KinoWatch.app/Contents/Resources/bin/ffmpeg" 2>/dev/null || true',
+      'fi',
       'codesign --force --deep --sign - "/Applications/KinoWatch.app"',
       'echo "Готово! Все данные и авторизация сохранены. Запускаю KinoWatch..."',
       'open "/Applications/KinoWatch.app"',
@@ -278,7 +290,7 @@ async function build() {
     fs.closeSync(srcFd);
   }
 
-  console.log(`MAC_ZIP_BUILT entries=${copiedCount + 1} symlinks=${srcSymlinks} size=${fs.statSync(outZipPath).size}`);
+  console.log(`MAC_ZIP_BUILT entries=${copiedCount + 3} symlinks=${srcSymlinks} size=${fs.statSync(outZipPath).size}`);
 }
 
 build().catch((err) => {

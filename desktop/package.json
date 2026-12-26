@@ -1,6 +1,6 @@
 {
   "name": "kino-watch-win",
-  "version": "1.2.4",
+  "version": "1.2.7",
   "description": "KinoWatch — Liquid Glass kino.watch desktop client",
   "main": "electron/main.js",
   "scripts": {
@@ -42,7 +42,13 @@
           ]
         }
       ],
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "extraResources": [
+        {
+          "from": "build-cache/ffmpeg-win32-x64.exe",
+          "to": "bin/ffmpeg.exe"
+        }
+      ]
     },
     "nsis": {
       "oneClick": true,

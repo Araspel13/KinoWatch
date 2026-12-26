@@ -258,7 +258,9 @@ struct PosterCardView: View {
     private var ratingBadges: some View {
         let kp = item.kinopoiskRating?.value ?? 0
         let im = item.imdbRating?.value ?? 0
-        if kp > 0 || im > 0 {
+        let pct = item.ratingPercentage?.value ?? 0
+        let showPct = pct > 0 && ((kp > 0 ? 1 : 0) + (im > 0 ? 1 : 0) <= 1 || width == nil || width! >= 132)
+        if kp > 0 || im > 0 || showPct {
             HStack(spacing: 4) {
                 if kp > 0 {
                     HStack(spacing: 2) {
@@ -269,11 +271,13 @@ struct PosterCardView: View {
                             .font(.system(size: 9.5, weight: .bold).monospacedDigit())
                             .foregroundColor(.white)
                     }
-                    .padding(.horizontal, 5.5)
-                    .padding(.vertical, 2.5)
-                    .background(Color.black.opacity(0.76), in: Capsule())
                 }
-                if im > 0 && (width == nil || width! >= 128) {
+                if kp > 0 && im > 0 {
+                    Text("·")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white.opacity(0.42))
+                }
+                if im > 0 {
                     HStack(spacing: 2) {
                         Text("IMDb")
                             .font(.system(size: 8, weight: .black))
@@ -282,11 +286,29 @@ struct PosterCardView: View {
                             .font(.system(size: 9.5, weight: .bold).monospacedDigit())
                             .foregroundColor(.white)
                     }
-                    .padding(.horizontal, 5.5)
-                    .padding(.vertical, 2.5)
-                    .background(Color.black.opacity(0.76), in: Capsule())
+                }
+                if showPct {
+                    if kp > 0 || im > 0 {
+                        Text("·")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundColor(.white.opacity(0.42))
+                    }
+                    HStack(spacing: 1.5) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 7.5))
+                            .foregroundColor(Color(hex: "#22C55E"))
+                        Text("\(pct)%")
+                            .font(.system(size: 9.5, weight: .bold).monospacedDigit())
+                            .foregroundColor(.white)
+                    }
                 }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.68)
+            .padding(.horizontal, 6.5)
+            .padding(.vertical, 3)
+            .background(Color.black.opacity(0.78), in: Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.6))
         }
     }
 }
@@ -302,7 +324,16 @@ struct ContinueWatchingCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            let playFg: Color = (colorScheme == .dark && (settings.accentHex.uppercased() == "#7CC4FA" || settings.accentHex.uppercased() == "#E2E6EC")) ? .black : .white
             thumbFrame
+                .overlay(alignment: .bottom) {
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.55)],
+                        startPoint: .center,
+                        endPoint: .bottom
+                    )
+                    .allowsHitTesting(false)
+                }
                 .overlay {
                     VStack {
                         HStack {
@@ -335,7 +366,7 @@ struct ContinueWatchingCardView: View {
                             } label: {
                                 Image(systemName: "play.fill")
                                     .font(.caption.weight(.bold))
-                                    .foregroundColor(.white)
+                                    .foregroundColor(playFg)
                                     .frame(width: 34, height: 34)
                                     .background(settings.effectiveAccent(for: colorScheme), in: Circle())
                                     .shadow(color: .black.opacity(0.35), radius: 6, y: 2)

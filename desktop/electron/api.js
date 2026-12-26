@@ -33,6 +33,7 @@ const DEFAULT_CONFIG = {
   prefSubName: '',
   subSize: 'md',
   downloadDir: '',
+  downloadFormat: 'mp4',
   recentSearches: [],
   windowBounds: { width: 1360, height: 860 },
 };
@@ -84,6 +85,7 @@ class KinoApi {
       prefSubName: this.config.prefSubName ?? '',
       subSize: this.config.subSize || 'md',
       downloadDir: this.config.downloadDir || '',
+      downloadFormat: this.config.downloadFormat === 'hls' ? 'hls' : 'mp4',
       recentSearches: Array.isArray(this.config.recentSearches) ? this.config.recentSearches : [],
     };
   }
@@ -107,7 +109,7 @@ class KinoApi {
         signal: controller.signal,
         headers: {
           'Accept': 'application/json',
-          'User-Agent': 'KinoWatch-Windows/1.0',
+          'User-Agent': 'KinoWatch-Desktop/1.2.7',
           ...(options.headers || {}),
         },
       });
@@ -259,7 +261,7 @@ class KinoApi {
         lastErr = err;
       }
     }
-    throw lastErr || new Error('Нет ответа от API KinoPub');
+    throw lastErr || new Error('Нет ответа от API kino.watch');
   }
 
   // ---- OAuth2 Device Flow ----
@@ -313,7 +315,7 @@ class KinoApi {
         form: {
           title: os.hostname() || 'Windows PC',
           hardware: `${os.platform()} ${os.arch()}`,
-          software: 'KinoWatch 1.2.3',
+          software: 'KinoWatch 1.2.5',
         },
       });
     } catch (_) {
@@ -366,6 +368,11 @@ class KinoApi {
     ]);
 
     const val = (i) => (settled[i].status === 'fulfilled' ? settled[i].value : null);
+    const coreIndices = [3, 4, 5, 6, 7, 8];
+    if (coreIndices.every((i) => settled[i].status === 'rejected')) {
+      const firstErr = coreIndices.map((i) => settled[i].reason).find(Boolean);
+      throw firstErr || new Error('Не удалось загрузить данные с kino.watch. Проверьте интернет или смените зеркало.');
+    }
     const sub1 = (val(0)?.items || []).map((x) => ({ ...x, subscribed: true }));
     const sub0 = (val(1)?.items || []).map((x) => ({ ...x, subscribed: false }));
     const watchingSerialMap = new Map();
@@ -543,9 +550,9 @@ class KinoApi {
     return this.api('v1/history/clear-for-media', { method: 'POST', query: { id } });
   }
 
-  async search(q, page = 1) {
+  async search(q, page = 1, saveHistory = true) {
     const queryStr = String(q || '').trim();
-    if (queryStr) {
+    if (queryStr && saveHistory) {
       const prev = Array.isArray(this.config.recentSearches) ? this.config.recentSearches : [];
       const updated = [queryStr, ...prev.filter((x) => x !== queryStr)].slice(0, 12);
       this.saveConfig({ recentSearches: updated });
@@ -607,11 +614,17 @@ class KinoApi {
   }
 
   async fetchSubtitleVtt(url) {
-    const res = await fetch(url, { headers: { 'User-Agent': 'KinoWatch/1.1' } });
+    const res = await fetch(url, { headers: { 'User-Agent': 'KinoWatch-Desktop/1.2.5' } });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    let text = await res.text();
+    const ab = await res.arrayBuffer();
+    let text;
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(ab);
+    } catch (_) {
+      text = new TextDecoder('windows-1251').decode(ab);
+    }
     text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
     if (!text.trimStart().startsWith('WEBVTT')) {
       text = text

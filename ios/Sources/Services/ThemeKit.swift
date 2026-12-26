@@ -188,6 +188,7 @@ struct ScrollChromeTracker: ViewModifier {
             .onPreferenceChange(ScrollOffsetPreferenceKey.self) { offset in
                 let delta = offset - lastOffset
                 lastOffset = offset
+                if abs(delta) > 80 { return }
                 if offset > -18 {
                     if hideChrome {
                         withAnimation(.easeInOut(duration: 0.22)) { hideChrome = false }

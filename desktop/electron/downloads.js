@@ -2,6 +2,35 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const { spawn, execFileSync } = require('child_process');
+
+let cachedFfmpegPath = undefined;
+
+function findFfmpeg() {
+  if (cachedFfmpegPath !== undefined) return cachedFfmpegPath;
+  const binName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+  const devName = process.platform === 'win32' ? 'ffmpeg-win32-x64.exe' : 'ffmpeg-darwin-arm64';
+  const bundledCandidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, 'bin', binName) : null,
+    path.join(__dirname, '..', 'build-cache', devName),
+  ].filter(Boolean);
+  const systemCandidates = process.platform === 'darwin'
+    ? ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/local/bin/ffmpeg', 'ffmpeg']
+    : (process.platform === 'win32'
+      ? ['ffmpeg', 'C:\\ffmpeg\\bin\\ffmpeg.exe']
+      : ['ffmpeg']);
+  const candidates = [...bundledCandidates, ...systemCandidates];
+  for (const cand of candidates) {
+    try {
+      execFileSync(cand, ['-version'], { stdio: 'ignore', timeout: 2500, windowsHide: true });
+      cachedFfmpegPath = cand;
+      return cand;
+    } catch (_) {
+    }
+  }
+  cachedFfmpegPath = null;
+  return null;
+}
 
 const HLS_CONCURRENCY = 3;         // 3 parallel keep-alive IPv4 workers (fast & avoids CDN 429)
 const CONNECT_TIMEOUT_MS = 12000;  // Hard wall-clock timeout for DNS/TCP/TLS/headers
@@ -273,6 +302,7 @@ class DownloadManager {
       activeReqs: new Set(),
       activeResponses: new Set(),
       activeTimers: new Set(),
+      activeChildren: new Set(),
       retryResolvers: new Set(),
       cleanupAgents() {
         try { httpAgent.destroy(); } catch (_) {}
@@ -283,6 +313,10 @@ class DownloadManager {
         this.aborted = true;
         for (const t of this.activeTimers) clearTimeout(t);
         this.activeTimers.clear();
+        for (const child of this.activeChildren) {
+          try { child.kill('SIGTERM'); } catch (_) {}
+        }
+        this.activeChildren.clear();
         for (const resolve of this.retryResolvers) {
           try { resolve(); } catch (_) {}
         }
@@ -324,12 +358,55 @@ class DownloadManager {
     }
 
     const existingIdx = this.items.findIndex((x) => x.id === id);
-    const useHls = Boolean(job.hlsUrl);
-    const { dirPath, filePath } = this.buildTargetLocations({ ...job, isHls: useHls });
+    const requestedFormat = job.format === 'hls' ? 'hls' : 'mp4';
+    let useHls = Boolean(job.hlsUrl);
+    let dirPath = '';
+    let filePath = '';
+    let remuxToMp4Path = '';
+    let resolvedFormat = requestedFormat;
+
+    if (requestedFormat === 'mp4') {
+      const ffmpegPath = findFfmpeg();
+      if (ffmpegPath && job.hlsUrl) {
+        const mp4Target = this.buildTargetLocations({ ...job, isHls: false }).filePath;
+        const tmpDir = path.join(
+          path.dirname(mp4Target),
+          '.' + path.basename(mp4Target, '.mp4') + '.hls-tmp'
+        );
+        useHls = true;
+        dirPath = tmpDir;
+        filePath = path.join(tmpDir, 'master.m3u8');
+        remuxToMp4Path = mp4Target;
+        resolvedFormat = 'mp4';
+      } else if (job.url) {
+        const mp4Target = this.buildTargetLocations({ ...job, isHls: false }).filePath;
+        useHls = false;
+        dirPath = '';
+        filePath = mp4Target;
+        remuxToMp4Path = '';
+        resolvedFormat = 'mp4';
+      } else {
+        const hlsTarget = this.buildTargetLocations({ ...job, isHls: true });
+        useHls = true;
+        dirPath = hlsTarget.dirPath;
+        filePath = hlsTarget.filePath;
+        remuxToMp4Path = '';
+        resolvedFormat = 'hls';
+      }
+    } else {
+      const hlsTarget = this.buildTargetLocations({ ...job, isHls: useHls });
+      dirPath = hlsTarget.dirPath;
+      filePath = hlsTarget.filePath;
+      remuxToMp4Path = '';
+      resolvedFormat = useHls ? 'hls' : 'mp4';
+    }
 
     if (existingIdx >= 0) {
       const prev = this.items[existingIdx];
       try {
+        if (prev.remuxToMp4Path && prev.remuxToMp4Path !== remuxToMp4Path && fs.existsSync(prev.remuxToMp4Path)) {
+          fs.unlinkSync(prev.remuxToMp4Path);
+        }
         if (prev.dirPath && prev.dirPath !== dirPath && fs.existsSync(prev.dirPath)) {
           fs.rmSync(prev.dirPath, { recursive: true, force: true });
         } else if (!prev.dirPath && prev.filePath && prev.filePath !== filePath && fs.existsSync(prev.filePath)) {
@@ -352,6 +429,8 @@ class DownloadManager {
       url: job.url || '',
       hlsUrl: job.hlsUrl || '',
       isHls: useHls,
+      format: resolvedFormat,
+      remuxToMp4Path,
       dirPath,
       filePath,
       subtitles: Array.isArray(job.subtitles) ? job.subtitles : [],
@@ -437,6 +516,9 @@ class DownloadManager {
       this.items.splice(idx, 1);
       if (deleteFile) {
         try {
+          if (rec.remuxToMp4Path && fs.existsSync(rec.remuxToMp4Path)) {
+            fs.unlinkSync(rec.remuxToMp4Path);
+          }
           if (rec.dirPath && fs.existsSync(rec.dirPath)) {
             fs.rmSync(rec.dirPath, { recursive: true, force: true });
           } else {
@@ -470,7 +552,7 @@ class DownloadManager {
       const mod = isHttp ? http : https;
       const agent = useKeepAlive ? (isHttp ? controller.httpAgent : controller.httpsAgent) : false;
       const headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) KinoWatch/1.2.3',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) KinoWatch/1.2.7',
         'Accept': '*/*',
         'Accept-Encoding': 'identity',
         'Connection': useKeepAlive ? 'keep-alive' : 'close',
@@ -645,7 +727,13 @@ class DownloadManager {
       if (!s || !s.url) continue;
       try {
         const { buf } = await this.fetchBuffer(s.url, controller);
-        const vtt = convertToVtt(buf.toString('utf8'));
+        let decodedSub;
+        try {
+          decodedSub = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+        } catch (_) {
+          decodedSub = new TextDecoder('windows-1251').decode(buf);
+        }
+        const vtt = convertToVtt(decodedSub);
         const code = sanitizeName(s.lang || `sub${i + 1}`).toLowerCase();
         const subPath = `${baseNoExt}.${code}.${i + 1}.vtt`;
         fs.mkdirSync(baseDir, { recursive: true });
@@ -1204,6 +1292,50 @@ class DownloadManager {
     return { completed: false, aborted: controller.aborted };
   }
 
+  remuxHlsToMp4(ffmpegPath, masterPath, outMp4Path, controller) {
+    return new Promise((resolve) => {
+      if (controller.aborted) return resolve(false);
+      fs.mkdirSync(path.dirname(outMp4Path), { recursive: true });
+      const args = [
+        '-y',
+        '-allowed_extensions', 'ALL',
+        '-i', masterPath,
+        '-map', '0:v:0',
+        '-map', '0:a?',
+        '-c', 'copy',
+        '-movflags', '+faststart',
+        outMp4Path,
+      ];
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        resolve(ok);
+      };
+      let child;
+      try {
+        child = spawn(ffmpegPath, args, { stdio: 'ignore', windowsHide: true });
+      } catch (_) {
+        return done(false);
+      }
+      controller.activeChildren.add(child);
+      child.once('error', () => {
+        controller.activeChildren.delete(child);
+        done(false);
+      });
+      child.once('close', (code) => {
+        controller.activeChildren.delete(child);
+        if (controller.aborted || code !== 0) return done(false);
+        try {
+          const st = fs.statSync(outMp4Path);
+          done(st.size > 0);
+        } catch (_) {
+          done(false);
+        }
+      });
+    });
+  }
+
   async runWorker(rec, resume) {
     const controller = this.createController();
     this.activeControllers.set(rec.id, controller);
@@ -1224,6 +1356,63 @@ class DownloadManager {
       }
 
       if (result.completed) {
+        if (rec.isHls && rec.remuxToMp4Path) {
+          const ffmpegPath = findFfmpeg();
+          const tmpDir = rec.dirPath;
+          const outMp4 = rec.remuxToMp4Path;
+          if (ffmpegPath) {
+            rec.speedBps = 0;
+            rec.retryNote = 'Сборка .mp4 файла…';
+            this.onChange(this.list());
+            const ok = await this.remuxHlsToMp4(ffmpegPath, rec.filePath, outMp4, controller);
+            if (controller.aborted || rec.status === 'paused') {
+              rec.speedBps = 0;
+              rec.retryNote = '';
+              this.emit();
+              return;
+            }
+            if (ok) {
+              try {
+                if (tmpDir && fs.existsSync(tmpDir)) {
+                  fs.rmSync(tmpDir, { recursive: true, force: true });
+                }
+              } catch (_) {}
+              const finalSize = fs.statSync(outMp4).size;
+              rec.isHls = false;
+              rec.format = 'mp4';
+              rec.dirPath = '';
+              rec.filePath = outMp4;
+              rec.remuxToMp4Path = '';
+              rec.receivedBytes = finalSize;
+              rec.totalBytes = finalSize;
+            } else {
+              try {
+                if (fs.existsSync(outMp4)) fs.unlinkSync(outMp4);
+              } catch (_) {}
+              const fallbackTarget = this.buildTargetLocations({
+                title: rec.title,
+                year: rec.year,
+                season: rec.season,
+                episode: rec.episode,
+                quality: rec.quality,
+                isHls: true,
+              });
+              try {
+                if (tmpDir && tmpDir !== fallbackTarget.dirPath && fs.existsSync(tmpDir)) {
+                  fs.mkdirSync(path.dirname(fallbackTarget.dirPath), { recursive: true });
+                  if (fs.existsSync(fallbackTarget.dirPath)) {
+                    fs.rmSync(fallbackTarget.dirPath, { recursive: true, force: true });
+                  }
+                  fs.renameSync(tmpDir, fallbackTarget.dirPath);
+                  rec.dirPath = fallbackTarget.dirPath;
+                  rec.filePath = fallbackTarget.filePath;
+                }
+              } catch (_) {}
+              rec.remuxToMp4Path = '';
+              rec.format = 'hls';
+            }
+          }
+        }
         rec.totalBytes = rec.receivedBytes;
         rec.progressPct = 100;
         rec.status = 'completed';
@@ -1254,4 +1443,4 @@ class DownloadManager {
   }
 }
 
-module.exports = { DownloadManager };
+module.exports = { DownloadManager, findFfmpeg };

@@ -15,6 +15,8 @@ struct DetailView: View {
     @State private var similar: [KinoItem] = []
     @State private var comments: [KinoComment] = []
     @State private var isLoading = true
+    @State private var isLoadingTrailer = false
+    @State private var isPlotExpanded = false
     @State private var downloadTarget: DownloadPickerTarget?
 
     private struct DownloadPickerTarget: Identifiable {
@@ -30,12 +32,29 @@ struct DetailView: View {
                     heroHeader(item)
 
                     VStack(alignment: .leading, spacing: 18) {
+                        ratingsStrip(item)
+
                         if let plot = item.plot, !plot.isEmpty {
-                            Text(plot)
-                                .font(.body)
-                                .foregroundColor(.white.opacity(0.88))
-                                .lineSpacing(4)
-                                .fixedSize(horizontal: false, vertical: true)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(plot)
+                                    .font(.body)
+                                    .foregroundColor(.white.opacity(0.88))
+                                    .lineSpacing(4)
+                                    .lineLimit(isPlotExpanded ? nil : 4)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if plot.count > 200 {
+                                    Button {
+                                        withAnimation(.easeInOut(duration: 0.2)) {
+                                            isPlotExpanded.toggle()
+                                        }
+                                    } label: {
+                                        Text(isPlotExpanded ? "Свернуть" : "Читать полностью")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundColor(settings.accentColor)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
                         }
 
                         specsBox(item)
@@ -103,8 +122,11 @@ struct DetailView: View {
                     .frame(maxWidth: .infinity, minHeight: 400)
             }
         }
+        .coordinateSpace(name: "detailScroll")
+        .ignoresSafeArea(edges: .top)
         .background(Color(hex: "#090B10").ignoresSafeArea())
         .environment(\.colorScheme, .dark)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
@@ -116,6 +138,7 @@ struct DetailView: View {
                 DownloadQualitySheet(item: item, seasonNum: target.seasonNum, episodes: target.episodes)
                     .environmentObject(downloads)
                     .environmentObject(router)
+                    .environmentObject(settings)
             }
         }
         .onChange(of: router.playbackRevision) { _ in
@@ -128,24 +151,48 @@ struct DetailView: View {
 
     private func heroHeader(_ item: KinoItem) -> some View {
         let playTarget = findPlayTarget(item)
+        let playFg: Color = (settings.accentHex.uppercased() == "#7CC4FA" || settings.accentHex.uppercased() == "#E2E6EC") ? .black : .white
         return ZStack(alignment: .bottomLeading) {
-            Color.clear
-                .frame(height: 360)
-                .overlay(AsyncPosterImage(urlString: item.posters?.bestWide))
-                .clipped()
+            GeometryReader { geo in
+                let minY = geo.frame(in: .named("detailScroll")).minY
+                let stretch = max(0, minY)
+                AsyncPosterImage(urlString: item.posters?.bestWide)
+                    .frame(width: geo.size.width, height: 420 + stretch)
+                    .clipped()
+                    .offset(y: -stretch)
+            }
+            .frame(height: 420)
+
+            VStack(spacing: 0) {
+                LinearGradient(
+                    colors: [Color(hex: "#090B10").opacity(0.62), Color.clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 115)
+                Spacer()
+            }
+            .allowsHitTesting(false)
 
             LinearGradient(
-                colors: [Color(hex: "#0B0D11").opacity(0.25), Color(hex: "#0B0D11").opacity(0.88), Color(hex: "#0B0D11")],
+                colors: [
+                    .clear,
+                    Color(hex: "#090B10").opacity(0.35),
+                    Color(hex: "#090B10").opacity(0.9),
+                    Color(hex: "#090B10")
+                ],
                 startPoint: .top,
                 endPoint: .bottom
             )
+            .allowsHitTesting(false)
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .bottom, spacing: 14) {
                     AsyncPosterImage(urlString: item.posters?.bestPortrait)
                         .frame(width: 104, height: 156)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.white.opacity(0.18), lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.22), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.6), radius: 14, y: 8)
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.rusTitle)
@@ -156,15 +203,20 @@ struct DetailView: View {
                         if !item.origTitle.isEmpty {
                             Text(item.origTitle)
                                 .font(.subheadline)
-                                .foregroundColor(.white.opacity(0.7))
+                                .foregroundColor(.white.opacity(0.72))
                                 .lineLimit(1)
                         }
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
-                                if let im = item.imdbRating?.value, im > 0 { pill(String(format: "IMDb %.1f", im)) }
-                                if let kp = item.kinopoiskRating?.value, kp > 0 { pill(String(format: "КП %.1f", kp)) }
-                                if let pct = item.ratingPercentage?.value, pct > 0 { pill("\(pct)%") }
-                                if let q = item.quality?.value, !q.isEmpty { pill(q.hasSuffix("p") ? q : "\(q)p") }
+                                if let yr = item.year?.value, yr > 0 { pill(String(yr)) }
+                                if let q = item.quality?.value, !q.isEmpty {
+                                    let qLabel = q.hasSuffix("p") ? q : "\(q)p"
+                                    if item.is4K {
+                                        colorPill("4K", bg: settings.accentColor.opacity(0.26), fg: settings.accentColor)
+                                    } else {
+                                        pill(qLabel)
+                                    }
+                                }
                                 if (item.ac3?.value ?? 0) > 0 { pill("AC3") }
                                 if item.hasSubtitles == true { pill("CC") }
                             }
@@ -177,32 +229,81 @@ struct DetailView: View {
                     HStack(spacing: 10) {
                         if let pt = playTarget {
                             Button {
+                                Haptics.medium()
                                 router.activePlayback = PlaybackRequest(item: item, seasonNum: pt.season, episode: pt.episode)
                             } label: {
                                 Label(playLabel(pt), systemImage: "play.fill")
                                     .font(.subheadline.weight(.bold))
                                     .padding(.horizontal, 18)
                                     .padding(.vertical, 11)
-                                    .background(Color.accentColor, in: Capsule())
-                                    .foregroundColor(.white)
+                                    .background(settings.accentColor, in: Capsule())
+                                    .foregroundColor(playFg)
                             }
+                            .buttonStyle(LiquidPressButtonStyle())
                         }
 
                         if !item.isSerial, let ep = playTarget?.episode {
-                            Button {
-                                downloadTarget = DownloadPickerTarget(seasonNum: nil, episodes: [ep])
-                            } label: {
-                                Label("Скачать", systemImage: "arrow.down.circle")
+                            let movieDl = downloads.record(itemId: item.id, season: nil, episode: nil)
+                            if let dl = movieDl, dl.status == .downloading {
+                                Button {
+                                    router.selectedTab = 3
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        ProgressView().controlSize(.mini).tint(.white)
+                                        Text("Загрузка \(Int((dl.progress * 100).rounded()))%")
+                                            .monospacedDigit()
+                                    }
                                     .font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 16)
                                     .padding(.vertical, 11)
-                                    .background(Color.white.opacity(0.14), in: Capsule())
                                     .foregroundColor(.white)
+                                    .kwLiquidGlassCapsule(interactive: true)
+                                }
+                                .buttonStyle(LiquidPressButtonStyle())
+                            } else if let dl = movieDl, dl.status == .paused {
+                                Button {
+                                    router.selectedTab = 3
+                                } label: {
+                                    Label("Пауза \(Int((dl.progress * 100).rounded()))%", systemImage: "pause.circle")
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 11)
+                                        .foregroundColor(.orange)
+                                        .kwLiquidGlassCapsule(interactive: true)
+                                }
+                                .buttonStyle(LiquidPressButtonStyle())
+                            } else if let dl = movieDl, dl.status == .completed {
+                                Button {
+                                    router.selectedTab = 3
+                                } label: {
+                                    Label("В «Загрузках»", systemImage: "checkmark.circle.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 11)
+                                        .background(Color.green.opacity(0.24), in: Capsule())
+                                        .foregroundColor(.green)
+                                }
+                                .buttonStyle(LiquidPressButtonStyle())
+                            } else {
+                                Button {
+                                    downloadTarget = DownloadPickerTarget(seasonNum: nil, episodes: [ep])
+                                } label: {
+                                    Label(movieDl?.status == .failed ? "Повторить загрузку" : "Скачать", systemImage: "arrow.down.circle")
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 11)
+                                        .foregroundColor(.white)
+                                        .kwLiquidGlassCapsule(interactive: true)
+                                }
+                                .buttonStyle(LiquidPressButtonStyle())
                             }
                         }
 
                         Button {
+                            guard !isLoadingTrailer else { return }
+                            isLoadingTrailer = true
                             Task {
+                                defer { isLoadingTrailer = false }
                                 if let files = try? await api.getTrailer(id: item.id), !files.isEmpty {
                                     let ep = KinoEpisode(rawId: 0, number: 0, snumber: nil, title: "Трейлер", thumbnail: nil, duration: nil, watched: nil, watching: nil, files: files, audios: nil, subtitles: nil)
                                     router.activePlayback = PlaybackRequest(item: item, seasonNum: nil, episode: ep, isTrailer: true)
@@ -211,22 +312,32 @@ struct DetailView: View {
                                 }
                             }
                         } label: {
-                            Label("Трейлер", systemImage: "film")
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 11)
-                                .background(Color.white.opacity(0.14), in: Capsule())
-                                .foregroundColor(.white)
+                            if isLoadingTrailer {
+                                ProgressView().controlSize(.small).tint(.white)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 11)
+                                    .kwLiquidGlassCapsule(interactive: true)
+                            } else {
+                                Label("Трейлер", systemImage: "film")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 11)
+                                    .foregroundColor(.white)
+                                    .kwLiquidGlassCapsule(interactive: true)
+                            }
                         }
+                        .buttonStyle(LiquidPressButtonStyle())
+                        .disabled(isLoadingTrailer)
 
                         Button {
                             router.bookmarkTargetItemId = item.id
                         } label: {
                             Image(systemName: "bookmark")
                                 .padding(11)
-                                .background(Color.white.opacity(0.14), in: Circle())
                                 .foregroundColor(.white)
+                                .kwLiquidGlassCircle(interactive: true)
                         }
+                        .buttonStyle(LiquidPressButtonStyle())
 
                         Button {
                             Task {
@@ -245,9 +356,10 @@ struct DetailView: View {
                         } label: {
                             Image(systemName: item.isSerial ? (item.subscribed == true ? "eye.fill" : "eye") : (playTarget?.episode.isWatched == true ? "checkmark.circle.fill" : "checkmark.circle"))
                                 .padding(11)
-                                .background(Color.white.opacity(0.14), in: Circle())
                                 .foregroundColor(.white)
+                                .kwLiquidGlassCircle(interactive: true)
                         }
+                        .buttonStyle(LiquidPressButtonStyle())
                     }
                 }
             }
@@ -256,7 +368,76 @@ struct DetailView: View {
             .padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .clipped()
+    }
+
+    @ViewBuilder
+    private func ratingsStrip(_ item: KinoItem) -> some View {
+        let im = item.imdbRating?.value ?? 0
+        let kp = item.kinopoiskRating?.value ?? 0
+        let pct = item.ratingPercentage?.value ?? 0
+        if im > 0 || kp > 0 || pct > 0 {
+            HStack(spacing: 10) {
+                if im > 0 {
+                    let v = item.imdbVotes?.value ?? 0
+                    ratingCard(
+                        brand: "IMDb",
+                        brandColor: Color(hex: "#F5C518"),
+                        value: String(format: "%.1f", im),
+                        caption: v > 0 ? "\(KinoItem.formatVotes(v)) оценок" : "Рейтинг"
+                    )
+                }
+                if kp > 0 {
+                    let v = item.kinopoiskVotes?.value ?? 0
+                    ratingCard(
+                        brand: "Кинопоиск",
+                        brandColor: Color(hex: "#FF7A21"),
+                        value: String(format: "%.1f", kp),
+                        caption: v > 0 ? "\(KinoItem.formatVotes(v)) оценок" : "Рейтинг"
+                    )
+                }
+                if pct > 0 {
+                    let v = item.ratingVotes?.value ?? 0
+                    ratingCard(
+                        brand: "kino.watch",
+                        brandColor: Color(hex: "#22C55E"),
+                        value: "\(pct)%",
+                        caption: v > 0 ? "\(KinoItem.formatVotes(v)) голосов" : "Зрители"
+                    )
+                }
+            }
+        }
+    }
+
+    private func ratingCard(brand: String, brandColor: Color, value: String, caption: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(brand)
+                .font(.caption2.weight(.bold))
+                .foregroundColor(brandColor)
+                .lineLimit(1)
+            Text(value)
+                .font(.kwDisplay(20, weight: .heavy, style: settings.fontStyle).monospacedDigit())
+                .foregroundColor(.white)
+                .lineLimit(1)
+            Text(caption)
+                .font(.system(size: 10, weight: .medium).monospacedDigit())
+                .foregroundColor(.white.opacity(0.55))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.11), lineWidth: 1))
+    }
+
+    private func colorPill(_ text: String, bg: Color, fg: Color) -> some View {
+        Text(text)
+            .font(.caption2.weight(.black))
+            .foregroundColor(fg)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(bg, in: Capsule())
+            .overlay(Capsule().stroke(fg.opacity(0.35), lineWidth: 0.7))
     }
 
     private func specsBox(_ item: KinoItem) -> some View {
@@ -394,24 +575,39 @@ struct DetailView: View {
                 }
             }
 
+            let nextEpNumber = eps.first(where: { !$0.isWatched })?.number
             ForEach(Array(eps.enumerated()), id: \.element.id) { eIdx, ep in
+                let isNextEp = ep.number == nextEpNumber
+                let hasProgress = (ep.watching?.time?.value ?? 0) > 0 && !ep.isWatched
                 HStack(spacing: 12) {
-                    ZStack(alignment: .bottom) {
+                    ZStack {
                         AsyncPosterImage(urlString: ep.thumbnail)
-                            .frame(width: 118, height: 68)
+                            .frame(width: 104, height: 60)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                             .opacity(ep.isWatched ? 0.6 : 1)
+                        if isNextEp || hasProgress {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(width: 26, height: 26)
+                                .background(.ultraThinMaterial, in: Circle())
+                                .overlay(Circle().stroke(Color.white.opacity(0.32), lineWidth: 0.7))
+                        }
                         if let dur = ep.duration?.value, dur > 0, let wt = ep.watching?.time?.value, wt > 0, !ep.isWatched {
-                            GeometryReader { g in
-                                ZStack(alignment: .leading) {
-                                    Rectangle().fill(Color.white.opacity(0.25))
-                                    Rectangle().fill(Color.green).frame(width: g.size.width * min(1, Double(wt) / Double(dur)))
+                            VStack {
+                                Spacer()
+                                GeometryReader { g in
+                                    ZStack(alignment: .leading) {
+                                        Rectangle().fill(Color.white.opacity(0.25))
+                                        Rectangle().fill(Color.green).frame(width: g.size.width * min(1, Double(wt) / Double(dur)))
+                                    }
                                 }
+                                .frame(height: 3)
+                                .clipShape(Capsule())
                             }
-                            .frame(height: 3)
-                            .clipShape(Capsule())
                         }
                     }
+                    .frame(width: 104, height: 60)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Э\(ep.number) · \(ep.title ?? "Серия \(ep.number)")")
@@ -427,12 +623,40 @@ struct DetailView: View {
 
                     Spacer()
 
-                    Button {
-                        downloadTarget = DownloadPickerTarget(seasonNum: season.number, episodes: [ep])
-                    } label: {
-                        Image(systemName: "arrow.down.circle")
-                            .font(.title3)
-                            .foregroundColor(.white.opacity(0.8))
+                    let epDl = downloads.record(itemId: item.id, season: season.number, episode: ep.number)
+                    if let dl = epDl, dl.status == .downloading {
+                        Button {
+                            router.selectedTab = 3
+                        } label: {
+                            Text("\(Int((dl.progress * 100).rounded()))%")
+                                .font(.caption2.weight(.bold).monospacedDigit())
+                                .foregroundColor(Color(hex: settings.accentHex))
+                                .frame(minWidth: 32)
+                        }
+                    } else if let dl = epDl, dl.status == .completed {
+                        Button {
+                            router.selectedTab = 3
+                        } label: {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.title3)
+                                .foregroundColor(.green)
+                        }
+                    } else if let dl = epDl, dl.status == .paused {
+                        Button {
+                            router.selectedTab = 3
+                        } label: {
+                            Image(systemName: "pause.circle")
+                                .font(.title3)
+                                .foregroundColor(.orange)
+                        }
+                    } else {
+                        Button {
+                            downloadTarget = DownloadPickerTarget(seasonNum: season.number, episodes: [ep])
+                        } label: {
+                            Image(systemName: "arrow.down.circle")
+                                .font(.title3)
+                                .foregroundColor(.white.opacity(0.8))
+                        }
                     }
 
                     Button {
@@ -449,6 +673,10 @@ struct DetailView: View {
                 }
                 .padding(8)
                 .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(isNextEp ? Color(hex: settings.accentHex).opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1)
+                )
                 .contentShape(Rectangle())
                 .onTapGesture {
                     router.activePlayback = PlaybackRequest(item: item, seasonNum: season.number, episode: ep)
@@ -550,38 +778,68 @@ private struct DownloadQualitySheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var downloads: DownloadManager
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var settings: AppSettings
+
+    @State private var selectedFormat: String = "mp4"
+
+    private func hasStream(_ f: KinoFile) -> Bool {
+        if let h = f.url?.bestHLS, !h.isEmpty { return true }
+        if let p = f.url?.http, !p.isEmpty { return true }
+        return false
+    }
 
     var body: some View {
-        let validEps = episodes.filter { ($0.files ?? []).contains { $0.url?.bestHLS != nil } }
-        let sampleFiles = validEps.first?.files?.filter { $0.url?.bestHLS != nil } ?? []
+        let validEps = episodes.filter { ($0.files ?? []).contains(where: hasStream) }
+        let sampleFiles = validEps.first?.files?.filter(hasStream) ?? []
         let audioCount = validEps.first?.audios?.count ?? 0
 
         NavigationStack {
             List {
-                Section {
-                    Text(audioCount > 1
-                         ? "Все аудиодорожки (\(audioCount)) и субтитры скачиваются автоматически через нативный HLS."
-                         : "Все аудиодорожки и субтитры скачиваются автоматически через нативный HLS.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                Section("Формат файла") {
+                    Picker("Формат", selection: $selectedFormat) {
+                        Text("Видеофайл (.mp4)").tag("mp4")
+                        Text("Все озвучки (HLS)").tag("hls")
+                    }
+                    .pickerStyle(.segmented)
+
+                    Text(
+                        selectedFormat == "mp4"
+                        ? "Сохраняется обычным .mp4 файлом в «Файлы» → «На iPhone» → «KinoWatch» (открывается в VLC, Infuse, AirDrop и внутри KinoWatch)."
+                        : (audioCount > 1
+                           ? "Сохраняется внутри KinoWatch (вкладка «Загрузки») со всеми аудиодорожками (\(audioCount)) и субтитрами для офлайн-просмотра."
+                           : "Сохраняется внутри KinoWatch (вкладка «Загрузки») со всеми аудиодорожками и субтитрами для офлайн-просмотра.")
+                    )
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
                 }
 
                 Section("Выберите качество") {
                     if sampleFiles.isEmpty {
-                        Text("HLS-ссылки для скачивания не найдены")
+                        Text("Ссылки для скачивания не найдены")
                             .foregroundColor(.secondary)
                     } else {
                         ForEach(sampleFiles) { f in
                             Button {
+                                settings.downloadFormat = selectedFormat
                                 var count = 0
                                 for ep in validEps {
-                                    let candidates = (ep.files ?? []).filter { $0.url?.bestHLS != nil }
+                                    let candidates = (ep.files ?? []).filter(hasStream)
                                     if let picked = candidates.first(where: { $0.quality == f.quality }) ?? candidates.first {
-                                        downloads.startDownload(item: item, season: seasonNum, episode: ep, file: picked)
+                                        downloads.startDownload(
+                                            item: item,
+                                            season: seasonNum,
+                                            episode: ep,
+                                            file: picked,
+                                            format: selectedFormat
+                                        )
                                         count += 1
                                     }
                                 }
-                                router.showToast(count > 1 ? "Добавлено серий в загрузки: \(count)" : "Добавлено в «Загрузки»")
+                                if selectedFormat == "mp4" {
+                                    router.showToast(count > 1 ? "Скачивается \(count) сер. (.mp4 в «Файлы» → KinoWatch)" : "Скачивается .mp4 (в «Загрузки» и «Файлы» → KinoWatch)")
+                                } else {
+                                    router.showToast(count > 1 ? "Сохраняется во вкладку «Загрузки» (\(count) сер.)" : "Сохраняется во вкладку «Загрузки» (внизу справа)")
+                                }
                                 dismiss()
                             } label: {
                                 Label("Скачать в качестве \(f.quality)", systemImage: "arrow.down.circle")
@@ -589,6 +847,9 @@ private struct DownloadQualitySheet: View {
                         }
                     }
                 }
+            }
+            .onAppear {
+                selectedFormat = settings.downloadFormat
             }
             .navigationTitle(validEps.count > 1 ? "Скачать сезон \(seasonNum ?? 1)" : "Скачать")
             .toolbar {

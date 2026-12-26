@@ -194,7 +194,7 @@ function configureNetworkHeaders() {
         delete headers.origin;
       }
       if (!headers['User-Agent']) {
-        headers['User-Agent'] = 'KinoWatch-Desktop/1.2.4';
+        headers['User-Agent'] = 'KinoWatch-Desktop/1.2.7';
       }
       callback({ requestHeaders: headers });
     }
@@ -432,7 +432,7 @@ function registerIpc() {
   ipcMain.handle('api:history', (_, page) => api.getHistory(page));
   ipcMain.handle('api:clearItemHistory', (_, id) => api.clearItemHistory(id));
   ipcMain.handle('api:clearMediaHistory', (_, id) => api.clearMediaHistory(id));
-  ipcMain.handle('api:search', (_, { q, page }) => api.search(q, page));
+  ipcMain.handle('api:search', (_, { q, page, saveHistory }) => api.search(q, page, saveHistory !== false));
   ipcMain.handle('api:removeSearchHistory', (_, term) => api.removeSearchHistory(term));
   ipcMain.handle('api:clearSearchHistory', () => api.clearSearchHistory());
   ipcMain.handle('api:item', (_, id) => api.getItem(id));

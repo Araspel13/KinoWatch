@@ -52,8 +52,14 @@ struct HomeView: View {
                                 Text("Продолжить просмотр")
                                     .font(.kwDisplay(20, weight: .bold, style: settings.fontStyle))
                                 Spacer()
-                                NavigationLink("История") {
+                                NavigationLink {
                                     HistoryView()
+                                } label: {
+                                    HStack(spacing: 3) {
+                                        Text("История")
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption2.weight(.bold))
+                                    }
                                 }
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundColor(settings.effectiveAccent(for: colorScheme))
@@ -126,8 +132,14 @@ struct HomeView: View {
                                 Text(shelf.title)
                                     .font(.kwDisplay(20, weight: .bold, style: settings.fontStyle))
                                 Spacer()
-                                NavigationLink("Все") {
+                                NavigationLink {
                                     CatalogView(initialCategory: shelf.category, initialShortcut: shelf.shortcut)
+                                } label: {
+                                    HStack(spacing: 3) {
+                                        Text("Все")
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption2.weight(.bold))
+                                    }
                                 }
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundColor(settings.effectiveAccent(for: colorScheme))
@@ -180,6 +192,9 @@ struct HomeView: View {
                 DetailView(itemId: r.id, previewItem: r)
             }
         }
+        .onAppear {
+            hideHeader = false
+        }
         .onChange(of: router.playbackRevision) { _ in
             Task { await load(silent: true) }
         }
@@ -213,8 +228,7 @@ struct HomeView: View {
 
                 let meta = [
                     item.year.map { String($0.value) },
-                    item.genres?.prefix(2).map(\.title).joined(separator: ", "),
-                    (item.imdbRating?.value ?? 0) > 0 ? String(format: "IMDb %.1f", item.imdbRating!.value) : nil
+                    item.genres?.prefix(2).map(\.title).joined(separator: ", ")
                 ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
 
                 if !meta.isEmpty {
@@ -222,6 +236,45 @@ struct HomeView: View {
                         .font(.caption.monospacedDigit())
                         .foregroundColor(.white.opacity(0.84))
                         .lineLimit(1)
+                }
+
+                let im = item.imdbRating?.value ?? 0
+                let kp = item.kinopoiskRating?.value ?? 0
+                let pct = item.ratingPercentage?.value ?? 0
+                if im > 0 || kp > 0 || pct > 0 || item.is4K {
+                    HStack(spacing: 6) {
+                        if kp > 0 {
+                            HStack(spacing: 2.5) {
+                                Text("КП").font(.system(size: 9, weight: .black)).foregroundColor(Color(hex: "#FF7A21"))
+                                Text(String(format: "%.1f", kp)).font(.system(size: 10, weight: .bold).monospacedDigit()).foregroundColor(.white)
+                            }
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Color.black.opacity(0.68), in: Capsule())
+                        }
+                        if im > 0 {
+                            HStack(spacing: 2.5) {
+                                Text("IMDb").font(.system(size: 9, weight: .black)).foregroundColor(Color(hex: "#F5C518"))
+                                Text(String(format: "%.1f", im)).font(.system(size: 10, weight: .bold).monospacedDigit()).foregroundColor(.white)
+                            }
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Color.black.opacity(0.68), in: Capsule())
+                        }
+                        if pct > 0 {
+                            HStack(spacing: 2) {
+                                Image(systemName: "star.fill").font(.system(size: 8)).foregroundColor(Color(hex: "#22C55E"))
+                                Text("\(pct)%").font(.system(size: 10, weight: .bold).monospacedDigit()).foregroundColor(.white)
+                            }
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Color.black.opacity(0.68), in: Capsule())
+                        }
+                        if item.is4K {
+                            Text("4K")
+                                .font(.system(size: 9, weight: .black))
+                                .foregroundColor(settings.accentColor)
+                                .padding(.horizontal, 7).padding(.vertical, 3)
+                                .background(settings.accentColor.opacity(0.24), in: Capsule())
+                        }
+                    }
                 }
 
                 HStack(spacing: 10) {
@@ -234,17 +287,22 @@ struct HomeView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8.5)
                             .background(settings.accentColor, in: Capsule())
-                            .foregroundColor(settings.accentHex.uppercased() == "#E2E6EC" ? .black : .white)
+                            .foregroundColor(
+                                settings.accentHex.uppercased() == "#7CC4FA" || settings.accentHex.uppercased() == "#E2E6EC"
+                                ? .black : .white
+                            )
                     }
+                    .buttonStyle(LiquidPressButtonStyle())
 
                     NavigationLink(value: item) {
                         Text("Подробнее")
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8.5)
-                            .background(Color.white.opacity(0.18), in: Capsule())
                             .foregroundColor(.white)
+                            .kwLiquidGlassCapsule(interactive: true)
                     }
+                    .buttonStyle(LiquidPressButtonStyle())
                 }
                 .padding(.top, 4)
             }

@@ -1,11 +1,15 @@
 import Foundation
 import AVFoundation
 
-final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate {
+final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate, URLSessionDownloadDelegate {
     @Published private(set) var records: [OfflineDownloadRecord] = []
 
     private var session: AVAssetDownloadURLSession!
+    private var mp4Session: URLSession!
     private var activeTasks: [String: URLSessionTask] = [:]
+    private var resumeDataMap: [String: Data] = [:]
+    private let targetPathsLock = NSLock()
+    private var targetRelPaths: [String: String] = [:]
     private let metaURL: URL
 
     var activeCount: Int {
@@ -17,10 +21,16 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
         self.metaURL = docs.appendingPathComponent("downloads.json")
         super.init()
 
-        let cfg = URLSessionConfiguration.background(withIdentifier: "watch.kino.ios.hls-downloads")
-        cfg.isDiscretionary = false
-        cfg.sessionSendsLaunchEvents = true
-        self.session = AVAssetDownloadURLSession(configuration: cfg, assetDownloadDelegate: self, delegateQueue: nil)
+        let hlsCfg = URLSessionConfiguration.background(withIdentifier: "watch.kino.ios.hls-downloads")
+        hlsCfg.isDiscretionary = false
+        hlsCfg.sessionSendsLaunchEvents = true
+        self.session = AVAssetDownloadURLSession(configuration: hlsCfg, assetDownloadDelegate: self, delegateQueue: nil)
+
+        let mp4Cfg = URLSessionConfiguration.background(withIdentifier: "watch.kino.ios.mp4-downloads")
+        mp4Cfg.isDiscretionary = false
+        mp4Cfg.sessionSendsLaunchEvents = true
+        self.mp4Session = URLSession(configuration: mp4Cfg, delegate: self, delegateQueue: nil)
+
         loadMeta()
         reconnectActiveTasks()
     }
@@ -31,14 +41,34 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
             return
         }
         records = decoded.sorted { $0.createdAt > $1.createdAt }
+        targetPathsLock.lock()
+        for rec in records where rec.isMP4 {
+            targetRelPaths[rec.id] = expectedMP4RelativePath(for: rec)
+        }
+        targetPathsLock.unlock()
     }
 
     private func reconnectActiveTasks() {
-        session.getAllTasks { [weak self] tasks in
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var allTasks: [URLSessionTask] = []
+
+        group.enter()
+        session.getAllTasks { tasks in
+            lock.lock(); allTasks.append(contentsOf: tasks); lock.unlock()
+            group.leave()
+        }
+        group.enter()
+        mp4Session.getAllTasks { tasks in
+            lock.lock(); allTasks.append(contentsOf: tasks); lock.unlock()
+            group.leave()
+        }
+
+        group.notify(queue: .global(qos: .utility)) { [weak self] in
             guard let self else { return }
-            let runningIds = Set(tasks.compactMap(\.taskDescription))
+            let runningIds = Set(allTasks.compactMap(\.taskDescription))
             Task { @MainActor in
-                for task in tasks {
+                for task in allTasks {
                     if let id = task.taskDescription {
                         self.activeTasks[id] = task
                     }
@@ -74,6 +104,11 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
         return "\(itemId)_movie"
     }
 
+    func record(itemId: Int, season: Int?, episode: Int?) -> OfflineDownloadRecord? {
+        let id = recordID(itemId: itemId, season: season, episode: episode)
+        return records.first(where: { $0.id == id })
+    }
+
     func localAssetURL(for record: OfflineDownloadRecord) -> URL? {
         guard let rel = record.relativePath, !rel.isEmpty else { return nil }
         let base = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
@@ -81,8 +116,33 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    private func sanitizeFileName(_ raw: String) -> String {
+        let forbidden = CharacterSet(charactersIn: "/:*?\"<>|\\").union(.controlCharacters)
+        let cleaned = raw.components(separatedBy: forbidden).joined(separator: " ")
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        let trimmed = String(cleaned.prefix(80)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Video" : trimmed
+    }
+
+    private func expectedMP4RelativePath(for rec: OfflineDownloadRecord) -> String {
+        let cleanTitle = sanitizeFileName(rec.title)
+        let cleanQ = sanitizeFileName(rec.quality)
+        if let s = rec.season, let e = rec.episode {
+            let file = String(format: "%@ S%02dE%02d [%@].mp4", cleanTitle, s, e, cleanQ)
+            return "Documents/\(cleanTitle)/Season \(s)/\(file)"
+        }
+        let yearTag = rec.year.map { $0 > 0 ? " (\($0))" : "" } ?? ""
+        return "Documents/\(cleanTitle)\(yearTag) [\(cleanQ)].mp4"
+    }
+
     func diskUsageBytes(for record: OfflineDownloadRecord) -> Int64 {
         guard let url = localAssetURL(for: record) else { return 0 }
+        if let vals = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]),
+           vals.isDirectory != true {
+            return Int64(vals.fileSize ?? 0)
+        }
         let fm = FileManager.default
         guard let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles]) else {
             return 0
@@ -116,8 +176,25 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
     }
 
     @MainActor
-    func startDownload(item: KinoItem, season: Int?, episode: KinoEpisode, file: KinoFile) {
-        guard let hlsStr = file.url?.bestHLS, let hlsURL = URL(string: hlsStr) else { return }
+    func startDownload(item: KinoItem, season: Int?, episode: KinoEpisode, file: KinoFile, format: String = "mp4") {
+        let httpCandidate = file.url?.http.flatMap { $0.isEmpty ? nil : $0 }
+        let hlsCandidate = file.url?.bestHLS.flatMap { $0.isEmpty ? nil : $0 }
+
+        let useMP4: Bool
+        let targetURL: URL
+        if format == "mp4", let hs = httpCandidate, let hu = URL(string: hs) {
+            useMP4 = true
+            targetURL = hu
+        } else if let ls = hlsCandidate, let lu = URL(string: ls) {
+            useMP4 = false
+            targetURL = lu
+        } else if let hs = httpCandidate, let hu = URL(string: hs) {
+            useMP4 = true
+            targetURL = hu
+        } else {
+            return
+        }
+
         let epNum = season != nil ? episode.number : nil
         let id = recordID(itemId: item.id, season: season, episode: epNum)
         if activeTasks[id] != nil { return }
@@ -132,7 +209,9 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
             episode: epNum,
             epTitle: season != nil ? (episode.title ?? "Серия \(episode.number)") : nil,
             quality: file.quality,
-            hlsUrl: hlsStr,
+            hlsUrl: hlsCandidate ?? "",
+            mp4Url: httpCandidate,
+            format: useMP4 ? "mp4" : "hls",
             relativePath: nil,
             progress: 0,
             status: .downloading,
@@ -140,6 +219,7 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
             createdAt: Date().timeIntervalSince1970
         )
 
+        resumeDataMap.removeValue(forKey: id)
         if let idx = records.firstIndex(where: { $0.id == id }) {
             deleteLocalAsset(for: records[idx])
             records[idx] = rec
@@ -147,7 +227,28 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
             records.insert(rec, at: 0)
         }
         saveMeta()
-        launchTask(for: rec, url: hlsURL)
+
+        if useMP4 {
+            let rel = expectedMP4RelativePath(for: rec)
+            targetPathsLock.lock()
+            targetRelPaths[id] = rel
+            targetPathsLock.unlock()
+            launchMP4Task(for: rec, url: targetURL)
+        } else {
+            launchTask(for: rec, url: targetURL)
+        }
+    }
+
+    private func launchMP4Task(for rec: OfflineDownloadRecord, url: URL) {
+        let task: URLSessionDownloadTask
+        if let resumeData = resumeDataMap.removeValue(forKey: rec.id) {
+            task = mp4Session.downloadTask(withResumeData: resumeData)
+        } else {
+            task = mp4Session.downloadTask(with: url)
+        }
+        task.taskDescription = rec.id
+        activeTasks[rec.id] = task
+        task.resume()
     }
 
     private func bitrateHint(for quality: String) -> Int? {
@@ -168,12 +269,7 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
         let title = rec.episodeTag.isEmpty ? rec.title : "\(rec.title) \(rec.episodeTag)"
 
         Task {
-            let selections: [AVMediaSelection]
-            if #available(iOS 15.0, *) {
-                selections = (try? await asset.load(.allMediaSelections)) ?? asset.allMediaSelections
-            } else {
-                selections = asset.allMediaSelections
-            }
+            let selections = (try? await asset.load(.allMediaSelections)) ?? []
 
             let createdTask: URLSessionTask?
             if !selections.isEmpty,
@@ -212,12 +308,20 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
 
     @MainActor
     func pause(id: String) {
-        if let task = activeTasks[id] {
-            task.suspend()
-        }
         if let idx = records.firstIndex(where: { $0.id == id }) {
             records[idx].status = .paused
             saveMeta()
+        }
+        if let dlTask = activeTasks[id] as? URLSessionDownloadTask {
+            activeTasks.removeValue(forKey: id)
+            dlTask.cancel { [weak self] data in
+                guard let self, let data else { return }
+                Task { @MainActor in
+                    self.resumeDataMap[id] = data
+                }
+            }
+        } else if let task = activeTasks[id] {
+            task.suspend()
         }
     }
 
@@ -227,6 +331,17 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
         records[idx].status = .downloading
         records[idx].errorMessage = ""
         saveMeta()
+
+        if records[idx].isMP4 {
+            guard let mp4Str = records[idx].mp4Url, let mp4URL = URL(string: mp4Str) else { return }
+            let rel = expectedMP4RelativePath(for: records[idx])
+            targetPathsLock.lock()
+            targetRelPaths[id] = rel
+            targetPathsLock.unlock()
+            activeTasks.removeValue(forKey: id)
+            launchMP4Task(for: records[idx], url: mp4URL)
+            return
+        }
 
         if let existing = activeTasks[id], existing.state == .suspended {
             existing.resume()
@@ -242,6 +357,10 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
         if let task = activeTasks.removeValue(forKey: id) {
             task.cancel()
         }
+        resumeDataMap.removeValue(forKey: id)
+        targetPathsLock.lock()
+        targetRelPaths.removeValue(forKey: id)
+        targetPathsLock.unlock()
         if let idx = records.firstIndex(where: { $0.id == id }) {
             let rec = records.remove(at: idx)
             deleteLocalAsset(for: rec)
@@ -255,6 +374,10 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
             task.cancel()
         }
         activeTasks.removeAll()
+        resumeDataMap.removeAll()
+        targetPathsLock.lock()
+        targetRelPaths.removeAll()
+        targetPathsLock.unlock()
         for rec in records {
             deleteLocalAsset(for: rec)
         }
@@ -318,12 +441,59 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
         }
     }
 
+    // MARK: - URLSessionDownloadDelegate (direct .mp4 into Documents/ for Files app)
+
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        guard let id = downloadTask.taskDescription, totalBytesExpectedToWrite > 0 else { return }
+        let pct = min(0.99, max(0, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
+        Task { @MainActor in
+            if let idx = self.records.firstIndex(where: { $0.id == id }),
+               self.records[idx].status == .downloading {
+                self.records[idx].progress = max(self.records[idx].progress, pct)
+            }
+        }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        guard let id = downloadTask.taskDescription else { return }
+        targetPathsLock.lock()
+        let rel = targetRelPaths[id]
+        targetPathsLock.unlock()
+        let finalRel = rel ?? "Documents/\(id).mp4"
+        let destURL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent(finalRel)
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: destURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if fm.fileExists(atPath: destURL.path) {
+                try fm.removeItem(at: destURL)
+            }
+            try fm.moveItem(at: location, to: destURL)
+            Task { @MainActor in
+                if let idx = self.records.firstIndex(where: { $0.id == id }) {
+                    self.records[idx].relativePath = finalRel
+                    self.saveMeta()
+                }
+            }
+        } catch {
+            Task { @MainActor in
+                if let idx = self.records.firstIndex(where: { $0.id == id }) {
+                    self.records[idx].status = .failed
+                    self.records[idx].errorMessage = "Не удалось сохранить файл: \(error.localizedDescription)"
+                    self.saveMeta()
+                }
+            }
+        }
+    }
+
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let id = task.taskDescription else { return }
         Task { @MainActor in
             self.activeTasks.removeValue(forKey: id)
             guard let idx = self.records.firstIndex(where: { $0.id == id }) else { return }
             if let err = error as NSError? {
+                if let resumeData = err.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
+                    self.resumeDataMap[id] = resumeData
+                }
                 if err.domain == NSURLErrorDomain && err.code == NSURLErrorCancelled {
                     if self.records[idx].status == .downloading {
                         self.records[idx].status = .paused
@@ -333,9 +503,11 @@ final class DownloadManager: NSObject, ObservableObject, AVAssetDownloadDelegate
                     self.records[idx].errorMessage = err.localizedDescription
                 }
             } else {
-                self.records[idx].status = .completed
-                self.records[idx].progress = 1.0
-                self.records[idx].errorMessage = ""
+                if self.records[idx].status != .failed {
+                    self.records[idx].status = .completed
+                    self.records[idx].progress = 1.0
+                    self.records[idx].errorMessage = ""
+                }
             }
             self.saveMeta()
         }

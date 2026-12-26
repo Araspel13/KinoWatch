@@ -95,6 +95,7 @@ final class AppSettings: ObservableObject {
     @Published var prefAudioLang: String { didSet { d.set(prefAudioLang, forKey: "kw.prefAudioLang") } }
     @Published var prefAudioName: String { didSet { d.set(prefAudioName, forKey: "kw.prefAudioName") } }
     @Published var prefSubLang: String { didSet { d.set(prefSubLang, forKey: "kw.prefSubLang") } }
+    @Published var downloadFormat: String { didSet { d.set(downloadFormat, forKey: "kw.downloadFormat") } }
     @Published var recentSearches: [String] { didSet { d.set(recentSearches, forKey: "kw.recentSearches") } }
 
     var isAuthenticated: Bool { !accessToken.isEmpty }
@@ -147,6 +148,7 @@ final class AppSettings: ObservableObject {
         prefAudioLang = d.string(forKey: "kw.prefAudioLang") ?? "RU"
         prefAudioName = d.string(forKey: "kw.prefAudioName") ?? ""
         prefSubLang = d.string(forKey: "kw.prefSubLang") ?? ""
+        downloadFormat = d.string(forKey: "kw.downloadFormat") ?? "mp4"
         recentSearches = d.stringArray(forKey: "kw.recentSearches") ?? []
     }
 

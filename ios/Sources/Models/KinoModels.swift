@@ -183,8 +183,12 @@ struct KinoItem: Codable, Identifiable, Hashable {
     let genres: [KinoTaxonomy]?
     let countries: [KinoTaxonomy]?
     let imdbRating: FlexDouble?
+    let imdbVotes: FlexInt?
     let kinopoiskRating: FlexDouble?
+    let kinopoiskVotes: FlexInt?
     let ratingPercentage: FlexInt?
+    let ratingVotes: FlexInt?
+    let rating: FlexInt?
     let subscribed: Bool?
     let total: FlexInt?
     let watched: FlexInt?
@@ -196,8 +200,12 @@ struct KinoItem: Codable, Identifiable, Hashable {
     enum CodingKeys: String, CodingKey {
         case id, type, title, year, cast, director, voice, plot, quality, ac3, posters, genres, countries
         case imdbRating = "imdb_rating"
+        case imdbVotes = "imdb_votes"
         case kinopoiskRating = "kinopoisk_rating"
+        case kinopoiskVotes = "kinopoisk_votes"
         case ratingPercentage = "rating_percentage"
+        case ratingVotes = "rating_votes"
+        case rating
         case subscribed, total, watched, new, seasons, videos
         case hasSubtitles = "subtitles"
     }
@@ -224,8 +232,12 @@ struct KinoItem: Codable, Identifiable, Hashable {
         self.genres = nil
         self.countries = nil
         self.imdbRating = nil
+        self.imdbVotes = nil
         self.kinopoiskRating = nil
+        self.kinopoiskVotes = nil
         self.ratingPercentage = nil
+        self.ratingVotes = nil
+        self.rating = nil
         self.subscribed = subscribed
         self.total = nil
         self.watched = nil
@@ -251,8 +263,12 @@ struct KinoItem: Codable, Identifiable, Hashable {
         genres = try? c.decode([KinoTaxonomy].self, forKey: .genres)
         countries = try? c.decode([KinoTaxonomy].self, forKey: .countries)
         imdbRating = try? c.decode(FlexDouble.self, forKey: .imdbRating)
+        imdbVotes = try? c.decode(FlexInt.self, forKey: .imdbVotes)
         kinopoiskRating = try? c.decode(FlexDouble.self, forKey: .kinopoiskRating)
+        kinopoiskVotes = try? c.decode(FlexInt.self, forKey: .kinopoiskVotes)
         ratingPercentage = try? c.decode(FlexInt.self, forKey: .ratingPercentage)
+        ratingVotes = try? c.decode(FlexInt.self, forKey: .ratingVotes)
+        rating = try? c.decode(FlexInt.self, forKey: .rating)
         if let b = try? c.decode(Bool.self, forKey: .subscribed) {
             subscribed = b
         } else if let n = try? c.decode(FlexInt.self, forKey: .subscribed) {
@@ -295,6 +311,16 @@ struct KinoItem: Codable, Identifiable, Hashable {
         return false
     }
 
+    static func formatVotes(_ n: Int) -> String {
+        if n >= 1_000_000 {
+            return String(format: "%.1fM", Double(n) / 1_000_000.0)
+        } else if n >= 1_000 {
+            let k = Double(n) / 1_000.0
+            return k >= 100 ? String(format: "%.0fK", k) : String(format: "%.1fK", k)
+        }
+        return "\(n)"
+    }
+
     var ratingPill: String {
         var parts: [String] = []
         if let kp = kinopoiskRating?.value, kp > 0 { parts.append(String(format: "КП %.1f", kp)) }
@@ -321,8 +347,12 @@ struct KinoItem: Codable, Identifiable, Hashable {
         self.genres = o.genres
         self.countries = o.countries
         self.imdbRating = o.imdbRating
+        self.imdbVotes = o.imdbVotes
         self.kinopoiskRating = o.kinopoiskRating
+        self.kinopoiskVotes = o.kinopoiskVotes
         self.ratingPercentage = o.ratingPercentage
+        self.ratingVotes = o.ratingVotes
+        self.rating = o.rating
         self.subscribed = subscribed
         self.total = o.total
         self.watched = o.watched
@@ -611,6 +641,8 @@ struct OfflineDownloadRecord: Codable, Identifiable, Hashable {
     let epTitle: String?
     let quality: String
     let hlsUrl: String
+    let mp4Url: String?
+    let format: String?
     var relativePath: String?
     var progress: Double
     var status: DownloadStatus
@@ -619,6 +651,10 @@ struct OfflineDownloadRecord: Codable, Identifiable, Hashable {
 
     enum DownloadStatus: String, Codable, Hashable {
         case downloading, paused, completed, failed
+    }
+
+    var isMP4: Bool {
+        format == "mp4"
     }
 
     var episodeTag: String {
