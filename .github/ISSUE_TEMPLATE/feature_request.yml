@@ -1,0 +1,24 @@
+name: Идея / улучшение
+description: Предложить новую функцию или улучшение интерфейса
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Платформа
+      options:
+        - Все платформы
+        - iOS (iPhone / iPad)
+        - Android / Android TV / Fold
+        - Windows (10/11 x64)
+        - macOS (Apple Silicon)
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Описание идеи
+      description: Что хотелось бы добавить или улучшить и зачем это удобно?
+    validations:
+      required: true
